@@ -1,0 +1,4 @@
+hard_tabs = true
+match_block_trailing_comma = true
+enum_discrim_align_threshold = 20
+struct_field_align_threshold = 20

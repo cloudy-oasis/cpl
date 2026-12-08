@@ -1,0 +1,108 @@
+[package]
+name = "cpl"
+description = "Cloudy's Personal Competitive Programming Library"
+version = "0.1.0"
+edition = "2024"
+repository = "https://github.com/cloudy-oasis/cpl"
+license = "MIT"
+keywords = []
+categories = []
+
+[features]
+default = ["std"]
+std = []
+
+[lib]
+name = "cpl"
+path = "src/lib.rs"
+crate-type = ["lib"]
+
+[dependencies]
+
+[lints.rust]
+missing_docs = "warn"
+
+[lints.clippy]
+all                                  = { level = "warn", priority = -2 }
+correctness                          = { level = "deny", priority = -1 }
+suspicious                           = { level = "deny", priority = -1 }
+allow_attributes_without_reason      = { level = "deny", priority = 1 }
+# Individual lints from the restriction category
+missing_docs_in_private_items        = { level = "warn", priority = 0 }
+absolute_paths                       = { level = "warn", priority = 0 }
+alloc_instead_of_core                = { level = "warn", priority = 0 }
+allow_attributes                     = { level = "warn", priority = 0 }
+as_pointer_underscore                = { level = "warn", priority = 0 }
+as_underscore                        = { level = "warn", priority = 0 }
+assertions_on_result_states          = { level = "warn", priority = 0 }
+big_endian_bytes                     = { level = "warn", priority = 0 }
+cfg_not_test                         = { level = "warn", priority = 0 }
+clone_on_ref_ptr                     = { level = "warn", priority = 0 }
+create_dir                           = { level = "warn", priority = 0 }
+disallowed_script_idents             = { level = "warn", priority = 0 }
+doc_link_code                        = { level = "warn", priority = 0 }
+doc_paragraphs_missing_punctuation   = { level = "warn", priority = 0 }
+else_if_without_else                 = { level = "warn", priority = 0 }
+empty_drop                           = { level = "warn", priority = 0 }
+empty_enum_variants_with_brackets    = { level = "warn", priority = 0 }
+empty_structs_with_brackets          = { level = "warn", priority = 0 }
+exhaustive_enums                     = { level = "warn", priority = 0 }
+exhaustive_structs                   = { level = "warn", priority = 0 }
+exit                                 = { level = "warn", priority = 0 }
+field_scoped_visibility_modifiers    = { level = "warn", priority = 0 }
+filetype_is_file                     = { level = "warn", priority = 0 }
+fn_to_numeric_cast_any               = { level = "warn", priority = 0 }
+get_unwrap                           = { level = "warn", priority = 0 }
+host_endian_bytes                    = { level = "warn", priority = 0 }
+if_then_some_else_none               = { level = "warn", priority = 0 }
+impl_trait_in_params                 = { level = "warn", priority = 0 }
+indexing_slicing                     = { level = "warn", priority = 0 }
+infinite_loop                        = { level = "warn", priority = 0 }
+inline_modules                       = { level = "warn", priority = 0 }
+inline_trait_bounds                  = { level = "warn", priority = 0 }
+integer_division                     = { level = "warn", priority = 0 }
+integer_division_remainder_used      = { level = "warn", priority = 0 }
+iter_over_hash_type                  = { level = "warn", priority = 0 }
+let_underscore_untyped               = { level = "warn", priority = 0 }
+little_endian_bytes                  = { level = "warn", priority = 0 }
+map_err_ignore                       = { level = "warn", priority = 0 }
+map_with_unused_argument_over_ranges = { level = "warn", priority = 0 }
+missing_assert_message               = { level = "warn", priority = 0 }
+missing_asserts_for_indexing         = { level = "warn", priority = 0 }
+mixed_read_write_in_expression       = { level = "warn", priority = 0 }
+mod_module_files                     = { level = "warn", priority = 0 }
+module_name_repetitions              = { level = "warn", priority = 0 }
+non_zero_suggestions                 = { level = "warn", priority = 0 }
+panic                                = { level = "warn", priority = 0 }
+panic_in_result_fn                   = { level = "warn", priority = 0 }
+partial_pub_fields                   = { level = "warn", priority = 0 }
+pathbuf_init_then_push               = { level = "warn", priority = 0 }
+# pattern_type_mismatch                = { level = "warn", priority = 0 }
+precedence_bits                      = { level = "warn", priority = 0 }
+pub_use                              = { level = "warn", priority = 0 }
+pub_without_shorthand                = { level = "warn", priority = 0 }
+rc_buffer                            = { level = "warn", priority = 0 }
+rc_mutex                             = { level = "warn", priority = 0 }
+redundant_test_prefix                = { level = "warn", priority = 0 }
+renamed_function_params              = { level = "warn", priority = 0 }
+rest_pat_in_fully_bound_structs      = { level = "warn", priority = 0 }
+same_name_method                     = { level = "warn", priority = 0 }
+semicolon_inside_block               = { level = "warn", priority = 0 }
+std_instead_of_alloc                 = { level = "warn", priority = 0 }
+std_instead_of_core                  = { level = "warn", priority = 0 }
+str_to_string                        = { level = "warn", priority = 0 }
+string_lit_chars_any                 = { level = "warn", priority = 0 }
+string_slice                         = { level = "warn", priority = 0 }
+suspicious_xor_used_as_pow           = { level = "warn", priority = 0 }
+tests_outside_test_module            = { level = "warn", priority = 0 }
+try_err                              = { level = "warn", priority = 0 }
+undocumented_unsafe_blocks           = { level = "warn", priority = 0 }
+unnecessary_safety_comment           = { level = "warn", priority = 0 }
+unnecessary_safety_doc               = { level = "warn", priority = 0 }
+unneeded_field_pattern               = { level = "warn", priority = 0 }
+unseparated_literal_suffix           = { level = "warn", priority = 0 }
+unused_result_ok                     = { level = "warn", priority = 0 }
+unused_trait_names                   = { level = "warn", priority = 0 }
+unwrap_in_result                     = { level = "warn", priority = 0 }
+unwrap_used                          = { level = "warn", priority = 0 }
+verbose_file_reads                   = { level = "warn", priority = 0 }
