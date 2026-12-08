@@ -17,8 +17,6 @@ name = "cpl"
 path = "src/lib.rs"
 crate-type = ["lib"]
 
-[dependencies]
-
 [lints.rust]
 missing_docs = "warn"
 
@@ -106,3 +104,7 @@ unused_trait_names                   = { level = "warn", priority = 0 }
 unwrap_in_result                     = { level = "warn", priority = 0 }
 unwrap_used                          = { level = "warn", priority = 0 }
 verbose_file_reads                   = { level = "warn", priority = 0 }
+
+[dependencies]
+itertools = { version = "0.15.0", default-features = false }
+thiserror = "2.0.21"
