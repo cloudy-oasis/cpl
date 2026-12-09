@@ -1,6 +1,8 @@
 //! Geometry primitives.
 //!
-//! Notably: [`V`], [`Pos`], [`Diff`], and shorthands such as [`Pos2`].
+//! Notably: [`V`], [`Pos`], [`Diff`].
+
+#![expect(clippy::indexing_slicing, reason = "known-len arrays")]
 
 use core::cmp::{Ordering, Ordering::*, PartialOrd};
 use core::error::Error;
@@ -71,22 +73,10 @@ type DiffT = isize;
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, PartialOrd)]
 pub struct Pos<const N: usize>(pub V<PosT, N>);
 
-/// 2D position.
-pub type Pos2 = Pos<2>;
-
-/// 3D position.
-pub type Pos3 = Pos<3>;
-
 /// A difference between positions.
 #[expect(clippy::exhaustive_structs, reason = "geometric primitive")]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, PartialOrd)]
 pub struct Diff<const N: usize>(pub V<DiffT, N>);
-
-/// 2D difference.
-pub type Diff2 = Diff<2>;
-
-/// 3D difference.
-pub type Diff3 = Diff<3>;
 
 /// Error while parsing a V.
 #[derive(Clone, Debug, Error)]
@@ -108,9 +98,18 @@ pub enum VParseErr<ScalarE: Error> {
 // impl *
 ////////////////////////////////////////
 
+impl<T, const N: usize> V<T, N>
+where
+	T: ScalarPrimitive,
+{
+	/// Check whether `x <= self < y`.
+	pub fn is_within(self, x: Self, y: Self) -> bool {
+		x <= self && self < y
+	}
+}
+
 impl Diff<2> {
 	/// Rotate this `Diff` clockwise.
-	#[expect(clippy::indexing_slicing, reason = "known-len arrays")]
 	pub fn rotate_clockwise(self) -> Self {
 		Self(V([-self.0[1], self.0[0]]))
 	}
@@ -153,7 +152,6 @@ where
 	T: ScalarPrimitive,
 {
 	type Output = T;
-	#[expect(clippy::indexing_slicing, reason = "intended")]
 	fn index(&self, index: usize) -> &T {
 		&self.0[index]
 	}
@@ -161,7 +159,6 @@ where
 
 impl<const N: usize> Index<usize> for Pos<N> {
 	type Output = PosT;
-	#[expect(clippy::indexing_slicing, reason = "intended")]
 	fn index(&self, index: usize) -> &PosT {
 		&self.0.0[index]
 	}
@@ -171,7 +168,6 @@ impl<const N: usize> Index<usize> for Pos<N> {
 
 impl<const N: usize> Index<usize> for Diff<N> {
 	type Output = DiffT;
-	#[expect(clippy::indexing_slicing, reason = "intended")]
 	fn index(&self, index: usize) -> &DiffT {
 		&self.0.0[index]
 	}
@@ -186,7 +182,6 @@ impl<T, const N: usize> AddAssign<Self> for V<T, N>
 where
 	T: ScalarPrimitive,
 {
-	#[expect(clippy::indexing_slicing, reason = "known-len arrays")]
 	fn add_assign(&mut self, rhs: Self) {
 		for i in 0..N {
 			self.0[i] += rhs.0[i];
@@ -210,7 +205,6 @@ impl<T, const N: usize> SubAssign<Self> for V<T, N>
 where
 	T: ScalarPrimitive,
 {
-	#[expect(clippy::indexing_slicing, reason = "known-len arrays")]
 	fn sub_assign(&mut self, rhs: Self) {
 		for i in 0..N {
 			self.0[i] -= rhs.0[i];
@@ -234,7 +228,6 @@ impl<T, const N: usize> MulAssign<T> for V<T, N>
 where
 	T: ScalarPrimitive,
 {
-	#[expect(clippy::indexing_slicing, reason = "known-len arrays")]
 	fn mul_assign(&mut self, rhs: T) {
 		for i in 0..N {
 			self.0[i] *= rhs;
@@ -256,7 +249,6 @@ impl<T, const N: usize> DivAssign<T> for V<T, N>
 where
 	T: ScalarPrimitive,
 {
-	#[expect(clippy::indexing_slicing, reason = "known-len arrays")]
 	fn div_assign(&mut self, rhs: T) {
 		for i in 0..N {
 			self.0[i] /= rhs;
@@ -301,7 +293,6 @@ where
 ////////////////////////////////////////
 
 impl<const N: usize> AddAssign<Diff<N>> for Pos<N> {
-	#[expect(clippy::indexing_slicing, reason = "known-len arrays")]
 	fn add_assign(&mut self, rhs: Diff<N>) {
 		for i in 0..N {
 			self.0.0[i] = (self.0.0[i] as DiffT + rhs.0.0[i]) as PosT;
@@ -319,7 +310,6 @@ impl<const N: usize> Add<Diff<N>> for Pos<N> {
 }
 
 impl<const N: usize> SubAssign<Diff<N>> for Pos<N> {
-	#[expect(clippy::indexing_slicing, reason = "known-len arrays")]
 	fn sub_assign(&mut self, rhs: Diff<N>) {
 		for i in 0..N {
 			self.0.0[i] = (self.0.0[i] as DiffT - rhs.0.0[i]) as PosT;
