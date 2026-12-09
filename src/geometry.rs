@@ -95,6 +95,88 @@ pub enum VParseErr<ScalarE: Error> {
 }
 
 ////////////////////////////////////////
+// macros
+////////////////////////////////////////
+
+/// Shorthand to create a [`V`].
+///
+/// ```
+/// use cpl::v;
+/// use cpl::geometry::V;
+///
+/// let v = v![3, 5, 0];
+///
+/// assert_eq!(v, V::from([3, 5, 0]));
+/// ```
+#[macro_export]
+macro_rules! v {
+	() => {
+		cpl::geometry::V([])
+	};
+	($($e:expr),+) => {
+		cpl::geometry::V([$($e),+])
+	}
+}
+
+/// Shorthand to create a [`Pos`].
+///
+/// ```
+/// use cpl::{diff, pos};
+/// use cpl::geometry::{Diff, Pos};
+///
+/// let origin = pos![0, 0];
+/// let diff = diff![2, 3];
+///
+/// assert_eq!(origin + diff, Pos::from([2, 3]));
+/// ```
+#[macro_export]
+macro_rules! pos {
+	() => {
+		cpl::geometry::Pos(cpl::geometry::V([]))
+	};
+	($($e:expr),+) => {
+		cpl::geometry::Pos(cpl::geometry::V([$($e),+]))
+	}
+}
+
+/// Shorthand to create a [`Diff`].
+///
+/// ```
+/// use cpl::{diff, pos};
+/// use cpl::geometry::{Diff, Pos};
+///
+/// let origin = pos![0, 0];
+/// let diff = diff![2, 3];
+///
+/// assert_eq!(origin + diff, Pos::from([2, 3]));
+/// ```
+#[macro_export]
+macro_rules! diff {
+	() => {
+		cpl::geometry::Diff(cpl::geometry::V([]))
+	};
+	($($e:expr),+) => {
+		cpl::geometry::Diff(cpl::geometry::V([$($e),+]))
+	}
+}
+
+////////////////////////////////////////
+// constants
+////////////////////////////////////////
+
+/// Origin of a 3-dimensional space.
+pub const ORIGIN_2D: Pos<2> = Pos(V([0, 0]));
+
+/// Origin of a 3-dimensional space.
+pub const ORIGIN_3D: Pos<3> = Pos(V([0, 0, 0]));
+
+/// Null difference in a 2-dimensional space.
+pub const NULL_2D: Diff<2> = Diff(V([0, 0]));
+
+/// Null difference in a 3-dimensional space.
+pub const NULL_3D: Diff<3> = Diff(V([0, 0, 0]));
+
+////////////////////////////////////////
 // impl *
 ////////////////////////////////////////
 
@@ -111,7 +193,7 @@ where
 impl Diff<2> {
 	/// Rotate this `Diff` clockwise.
 	pub fn rotate_clockwise(self) -> Self {
-		Self(V([-self.0[1], self.0[0]]))
+		Self(V([-self[1], self[0]]))
 	}
 }
 
