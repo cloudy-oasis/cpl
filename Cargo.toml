@@ -1,7 +1,7 @@
 [package]
 name = "cpl"
 description = "Cloudy's Personal Competitive Programming Library"
-version = "0.3.0"
+version = "0.4.1"
 edition = "2024"
 repository = "https://github.com/cloudy-oasis/cpl"
 license = "MIT"

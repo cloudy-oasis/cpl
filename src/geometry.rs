@@ -4,7 +4,7 @@
 
 #![expect(clippy::indexing_slicing, reason = "known-len arrays")]
 
-use core::cmp::{Ordering, Ordering::*, PartialOrd};
+use core::cmp::{Ordering, PartialOrd};
 use core::error::Error;
 use core::fmt;
 use core::ops::{Add, AddAssign, Deref, Div, DivAssign, Index, Mul, MulAssign, Sub, SubAssign};
@@ -246,15 +246,12 @@ impl<const N: usize> Index<usize> for Pos<N> {
 	}
 }
 
-
-
 impl<const N: usize> Index<usize> for Diff<N> {
 	type Output = DiffT;
 	fn index(&self, index: usize) -> &DiffT {
 		&self.0.0[index]
 	}
 }
-
 
 ////////////////////////////////////////
 // impl arithmetic operators for V
@@ -352,21 +349,20 @@ impl<T, const N: usize> PartialOrd for V<T, N>
 where
 	T: ScalarPrimitive,
 {
-	/// `Some(Ord)` if and only if all item pairs compare `Ord`, `None` otherwise.
+	/// Compare non-lexicologically.
+	///
+	/// Returns:
+	///
+	/// - `Some(Equal)` if ∀ dims, `x == y`;
+	/// - `Some(Less)` if, ∀ dims, `x < y`;
+	/// - `Some(Greater)` if, ∀ dims, `x > y`;
+	/// - `None` otherwise.
 	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-		match (self.0.as_slice(), other.0.as_slice()) {
-			([], []) => Some(Equal),
-			([_, ..], []) | ([], [_, ..]) => unreachable!("self.len() == other.len()"),
-			([head_l, tail_l @ ..], [head_r, tail_r @ ..]) => {
-				let ord: Ordering = head_l.cmp(head_r);
-				tail_l
-					.iter()
-					.zip(tail_r)
-					.map(|(x, y)| x.cmp(y))
-					.all(|o| o == ord)
-					.then_some(ord)
-			},
-		}
+		self.iter()
+			.zip(other.iter())
+			.map(|(x, y)| x.cmp(y))
+			.all_equal_value()
+			.ok()
 	}
 }
 
@@ -411,14 +407,14 @@ impl<const N: usize> Sub<Diff<N>> for Pos<N> {
 impl<const N: usize> Sub<Self> for Pos<N> {
 	type Output = Diff<N>;
 	fn sub(self, rhs: Self) -> Diff<N> {
-		Diff(V(
-			self.0.0
-				.into_iter()
-				.zip(rhs.0.0)
-				.map(|(x, y)| x as DiffT - y as DiffT)
-				.collect_array()
-				.expect("lens are identical and unchanged")
-		))
+		Diff(V(self
+			.0
+			.0
+			.into_iter()
+			.zip(rhs.0.0)
+			.map(|(x, y)| x as DiffT - y as DiffT)
+			.collect_array()
+			.expect("lens are identical and unchanged")))
 	}
 }
 
