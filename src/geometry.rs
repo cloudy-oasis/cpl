@@ -4,7 +4,7 @@
 
 #![expect(clippy::indexing_slicing, reason = "known-len arrays")]
 
-use core::cmp::{Ordering, PartialOrd};
+use core::cmp::{Ordering, Ordering::*, PartialOrd};
 use core::error::Error;
 use core::fmt;
 use core::ops::{Add, AddAssign, Deref, Div, DivAssign, Index, Mul, MulAssign, Sub, SubAssign};
@@ -187,6 +187,24 @@ where
 	/// Check whether `x <= self < y`.
 	pub fn is_within(self, x: Self, y: Self) -> bool {
 		x <= self && self < y
+	}
+
+	/// Loosely compare. Some dimensions may be identical.
+	///
+	/// Returns:
+	///
+	/// - `Some(Equal)` if ∀ dims, `x == y`;
+	/// - `Some(Less)` if, ∀ dims, `x <= y`, and ∃ dim s.t. `x < y`;
+	/// - `Some(Greater)` if, ∀ dims, `x >= y`, and ∃ dim s.t. `x > y`;
+	/// - `None` otherwise.
+	pub fn loose_cmp(&self, other: &Self) -> Option<Ordering> {
+		self.iter()
+			.zip(other.iter())
+			.try_fold(Equal, |ord, (x, y)| match ord {
+				Equal => Some(x.cmp(y)),
+				Less => (x <= y).then_some(Less),
+				Greater => (x >= y).then_some(Greater),
+			})
 	}
 }
 
