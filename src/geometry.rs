@@ -4,6 +4,8 @@
 
 #![expect(clippy::indexing_slicing, reason = "known-len arrays")]
 
+use crate::math::Scalar;
+
 use core::cmp::{Ordering, Ordering::*, PartialOrd};
 use core::error::Error;
 use core::fmt;
@@ -13,41 +15,6 @@ use core::str::FromStr;
 use itertools::Itertools as _;
 use thiserror::Error;
 
-/// A scalar primitive. Implemented for integer types.
-pub trait ScalarPrimitive:
-	Copy
-	+ Add<Self, Output = Self>
-	+ AddAssign<Self>
-	+ Div<Self, Output = Self>
-	+ DivAssign<Self>
-	+ Mul<Self, Output = Self>
-	+ MulAssign<Self>
-	+ Sub<Self, Output = Self>
-	+ SubAssign<Self>
-	+ Eq
-	+ Ord
-	+ PartialEq
-	+ PartialOrd
-{
-}
-
-impl<T> ScalarPrimitive for T where
-	T: Copy
-		+ Add<Self, Output = Self>
-		+ AddAssign<Self>
-		+ Div<Self, Output = Self>
-		+ DivAssign<Self>
-		+ Mul<Self, Output = Self>
-		+ MulAssign<Self>
-		+ Sub<Self, Output = Self>
-		+ SubAssign<Self>
-		+ Eq
-		+ Ord
-		+ PartialEq
-		+ PartialOrd
-{
-}
-
 /// A generic `n`-dimensional vector of type `T`.
 ///
 /// Can be used for positions, (geometric) vectors, and so on.
@@ -55,7 +22,7 @@ impl<T> ScalarPrimitive for T where
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct V<T, const N: usize>(pub [T; N])
 where
-	T: ScalarPrimitive;
+	T: Scalar;
 
 /// The item type of a [`Pos`].
 ///
@@ -182,10 +149,13 @@ pub const NULL_3D: Diff<3> = Diff(V([0, 0, 0]));
 
 impl<T, const N: usize> V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	/// Check whether `x <= self < y`.
-	pub fn is_within(self, x: Self, y: Self) -> bool {
+	pub fn is_within(self, x: Self, y: Self) -> bool
+	where
+		T: PartialOrd,
+	{
 		x <= self && self < y
 	}
 
@@ -197,7 +167,10 @@ where
 	/// - `Some(Less)` if, ∀ dims, `x <= y`, and ∃ dim s.t. `x < y`;
 	/// - `Some(Greater)` if, ∀ dims, `x >= y`, and ∃ dim s.t. `x > y`;
 	/// - `None` otherwise.
-	pub fn loose_cmp(&self, other: &Self) -> Option<Ordering> {
+	pub fn loose_cmp(&self, other: &Self) -> Option<Ordering>
+	where
+		T: Ord,
+	{
 		self.iter()
 			.zip(other.iter())
 			.try_fold(Equal, |ord, (x, y)| match ord {
@@ -221,7 +194,7 @@ impl Diff<2> {
 
 impl<T, const N: usize> Deref for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	type Target = [T; N];
 	fn deref(&self) -> &[T; N] {
@@ -249,7 +222,7 @@ impl<const N: usize> Deref for Diff<N> {
 
 impl<T, const N: usize> Index<usize> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	type Output = T;
 	fn index(&self, index: usize) -> &T {
@@ -277,7 +250,7 @@ impl<const N: usize> Index<usize> for Diff<N> {
 
 impl<T, const N: usize> AddAssign<Self> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	fn add_assign(&mut self, rhs: Self) {
 		for i in 0..N {
@@ -288,7 +261,7 @@ where
 
 impl<T, const N: usize> Add<Self> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	type Output = Self;
 	fn add(self, rhs: Self) -> Self {
@@ -300,7 +273,7 @@ where
 
 impl<T, const N: usize> SubAssign<Self> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	fn sub_assign(&mut self, rhs: Self) {
 		for i in 0..N {
@@ -311,7 +284,7 @@ where
 
 impl<T, const N: usize> Sub<Self> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	type Output = Self;
 	fn sub(self, rhs: Self) -> Self {
@@ -323,7 +296,7 @@ where
 
 impl<T, const N: usize> MulAssign<T> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	fn mul_assign(&mut self, rhs: T) {
 		for i in 0..N {
@@ -334,7 +307,7 @@ where
 
 impl<T, const N: usize> Mul<T> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	type Output = Self;
 	fn mul(self, rhs: T) -> Self {
@@ -344,7 +317,7 @@ where
 
 impl<T, const N: usize> DivAssign<T> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	fn div_assign(&mut self, rhs: T) {
 		for i in 0..N {
@@ -355,7 +328,7 @@ where
 
 impl<T, const N: usize> Div<T> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	type Output = Self;
 	fn div(self, rhs: T) -> Self {
@@ -365,7 +338,7 @@ where
 
 impl<T, const N: usize> PartialOrd for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar + PartialOrd,
 {
 	/// Compare non-lexicologically.
 	///
@@ -378,9 +351,9 @@ where
 	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
 		self.iter()
 			.zip(other.iter())
-			.map(|(x, y)| x.cmp(y))
+			.map(|(x, y)| x.partial_cmp(y))
 			.all_equal_value()
-			.ok()
+			.ok()?
 	}
 }
 
@@ -494,7 +467,7 @@ impl<const N: usize> DivAssign<DiffT> for Diff<N> {
 
 impl<T, const N: usize> From<[T; N]> for V<T, N>
 where
-	T: ScalarPrimitive,
+	T: Scalar,
 {
 	fn from(x: [T; N]) -> Self {
 		Self(x)
@@ -519,7 +492,7 @@ impl<const N: usize> From<[DiffT; N]> for Diff<N> {
 
 impl<T, const N: usize> fmt::Display for V<T, N>
 where
-	T: ScalarPrimitive + fmt::Display,
+	T: Scalar + fmt::Display,
 {
 	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
 		match self.0.as_slice() {
@@ -552,7 +525,7 @@ impl<const N: usize> fmt::Display for Diff<N> {
 
 impl<T, const N: usize> FromStr for V<T, N>
 where
-	T: ScalarPrimitive + FromStr,
+	T: Scalar + FromStr,
 	T::Err: Error + Clone,
 {
 	type Err = VParseErr<T::Err>;
