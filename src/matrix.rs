@@ -1,7 +1,6 @@
 //! `n`-dimensional matrices, backed by [`Vec`]s.
 
 #![cfg(feature = "std")]
-#![expect(dead_code, reason = "TODO")]
 
 mod aug_matrix;
 
@@ -96,6 +95,15 @@ where
 			offsets: Self::offsets_from_len(dims),
 			vec:     iter::repeat_n(T::default(), dims.iter().product()).collect(),
 		}
+	}
+}
+
+impl<T> Matrix<T, 2>
+{
+	/// This matrix's item, grouped by first dim.
+	pub fn lines(&self) -> impl Iterator<Item = &[T]> {
+		self.vec
+			.chunks(self.len[1])
 	}
 }
 
