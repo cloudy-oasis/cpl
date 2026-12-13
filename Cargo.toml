@@ -77,7 +77,7 @@ partial_pub_fields                   = { level = "warn", priority = 0 }
 pathbuf_init_then_push               = { level = "warn", priority = 0 }
 # pattern_type_mismatch                = { level = "warn", priority = 0 }
 precedence_bits                      = { level = "warn", priority = 0 }
-pub_use                              = { level = "warn", priority = 0 }
+# pub_use                              = { level = "warn", priority = 0 }
 pub_without_shorthand                = { level = "warn", priority = 0 }
 rc_buffer                            = { level = "warn", priority = 0 }
 rc_mutex                             = { level = "warn", priority = 0 }

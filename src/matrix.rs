@@ -3,6 +3,10 @@
 #![cfg(feature = "std")]
 #![expect(dead_code, reason = "TODO")]
 
+mod aug_matrix;
+
+pub use aug_matrix::AugmentedMatrix2;
+
 extern crate alloc;
 
 use core::iter;
@@ -27,16 +31,6 @@ pub struct Matrix<T, const N: usize> {
 
 	/// Inner data.
 	vec: Vec<T>,
-}
-
-/// A 2-dimensional augmented matrix, e.g. for equation systems.
-#[derive(Clone, Debug)]
-pub struct AugmentedMatrix2<T> {
-	/// The matrix.
-	matrix: Matrix<T, 2>,
-
-	/// The augmented vector.
-	aug_col: Vec<T>,
 }
 
 ////////////////////////////////////////
