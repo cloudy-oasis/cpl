@@ -5,27 +5,15 @@
 extern crate alloc;
 extern crate std;
 
-use crate::math::{Ratio, Scalar};
+use crate::math::{Identifier, Ratio, Scalar};
 use crate::matrix::Matrix;
 
 use core::cmp::{Eq, PartialEq};
-use core::hash::Hash;
 use core::iter;
 
 use alloc::vec::Vec;
 
 use thiserror::Error;
-
-////////////////////////////////////////
-// trait definitions
-////////////////////////////////////////
-
-/// An identifier for an equation variable.
-///
-/// This can be implemented for your own types, and is implemented by [`&str`].
-pub trait Identifier: Copy + Clone + Eq + PartialEq + Hash {}
-
-impl<T> Identifier for T where T: Copy + Clone + Eq + PartialEq + Hash {}
 
 ////////////////////////////////////////
 // type definitions

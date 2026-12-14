@@ -1,5 +1,6 @@
 //! Generic mathematical constructs.
 
+use core::hash::Hash;
 use core::ops::{
 	Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, RemAssign, Sub, SubAssign,
 };
@@ -49,6 +50,13 @@ where
 		Self::default()
 	}
 }
+
+/// An identifier for a variable (such as in an equation).
+///
+/// This can be implemented for your own types, and is implemented by [`&str`].
+pub trait Identifier: Copy + Clone + Eq + PartialEq + Hash {}
+
+impl<T> Identifier for T where T: Copy + Clone + Eq + PartialEq + Hash {}
 
 ////////////////////////////////////////
 // type definitions
