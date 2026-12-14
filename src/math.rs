@@ -1,6 +1,8 @@
 //! Generic mathematical constructs.
 
-use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
+use core::ops::{
+	Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, RemAssign, Sub, SubAssign,
+};
 
 /// A scalar primitive. Implemented for integer types.
 pub trait Scalar:
@@ -13,6 +15,8 @@ pub trait Scalar:
 	+ MulAssign<Self>
 	+ Sub<Self, Output = Self>
 	+ SubAssign<Self>
+	+ Rem<Self, Output = Self>
+	+ RemAssign<Self>
 	+ Neg<Output = Self>
 	+ Eq
 {
@@ -31,6 +35,8 @@ where
 		+ MulAssign<Self>
 		+ Sub<Self, Output = Self>
 		+ SubAssign<Self>
+		+ Rem<Self, Output = Self>
+		+ RemAssign<Self>
 		+ Neg<Output = Self>
 		+ Eq
 		+ Default,

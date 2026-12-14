@@ -98,12 +98,20 @@ where
 	}
 }
 
-impl<T> Matrix<T, 2>
-{
+impl<T> Matrix<T, 2> {
 	/// This matrix's item, grouped by first dim.
-	pub fn lines(&self) -> impl Iterator<Item = &[T]> {
-		self.vec
-			.chunks(self.len[1])
+	pub fn rows(&self) -> impl Iterator<Item = &[T]> {
+		self.vec.chunks(self.len[1])
+	}
+
+	/// Push a row, if it has the right len.
+	pub fn push_row(&mut self, _row: &[T]) -> Option<()> {
+		todo!()
+		// if row.len() == self.len[1] {
+		// 	self.vec.extend(row);
+		// 	self.len[1] += 1;
+		// 	todo!()
+		// }
 	}
 }
 

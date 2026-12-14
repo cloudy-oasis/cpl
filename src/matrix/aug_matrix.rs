@@ -23,14 +23,11 @@ pub struct AugmentedMatrix2<T> {
 impl<T> AugmentedMatrix2<T> {
 	/// Build an augmented matrix from a matrix and its augmented column.
 	pub fn build(matrix: Matrix<T, 2>, aug_col: Vec<T>) -> Option<Self> {
-		(matrix.len()[0] == aug_col.len())
-			.then_some(Self { matrix, aug_col })
+		(matrix.len()[0] == aug_col.len()).then_some(Self { matrix, aug_col })
 	}
 
 	/// This matrix's lines.
-	pub fn lines(&self) -> impl Iterator<Item = (&[T], &T)> {
-		self.matrix
-			.lines()
-			.zip(self.aug_col.iter())
+	pub fn rows(&self) -> impl Iterator<Item = (&[T], &T)> {
+		self.matrix.rows().zip(self.aug_col.iter())
 	}
 }
