@@ -38,7 +38,7 @@ pub struct Matrix<T, const N: usize> {
 
 impl<T, const N: usize> Matrix<T, N> {
 	/// Build a matrix with no cells. At least one dim must be zero.
-	pub fn build_empty_matrix(dims: [usize; N]) -> Option<Self> {
+	pub fn build_empty(dims: [usize; N]) -> Option<Self> {
 		(dims.iter().product::<usize>() == 0).then_some(Self {
 			len:     dims,
 			offsets: Self::offsets_from_len(dims),

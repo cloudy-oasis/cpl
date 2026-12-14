@@ -214,7 +214,7 @@ where
 	pub fn new() -> Self {
 		Self {
 			ids: Vec::new(),
-			eqs: Matrix::build_empty_matrix([0, 0]).expect("dims are hardcoded"),
+			eqs: Matrix::build_empty([0, 0]).expect("dims are hardcoded"),
 		}
 	}
 
@@ -289,7 +289,7 @@ where
 
 		let mut sys = Self {
 			ids: Vec::new(),
-			eqs: Matrix::build_empty_matrix([0, 0]).expect("dims are hardcoded"),
+			eqs: Matrix::build_empty([0, 0]).expect("dims are hardcoded"),
 		};
 
 		for eq in eqs {
