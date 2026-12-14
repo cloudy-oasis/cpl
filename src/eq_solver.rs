@@ -164,6 +164,45 @@ where
 			Err(SolutionErr::NoVariables)
 		}
 	}
+
+	/// Move all scalars to right-hand side, leaving only identifiers left.
+	///
+	/// ```
+	/// use cpl::eq_solver::Equation;
+	/// use cpl::eq_solver::EqMember::{Id, Scalar};
+	///
+	/// #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+	/// struct X;
+	///
+	/// // 1 * X + 2 == 3
+	/// let mut eq = Equation {
+	///     lhs: vec![Id(1, X), Scalar(2)],
+	///     rhs: 3,
+	/// };
+	///
+	/// // 1 * X == 1
+	/// let simplified_eq = Equation {
+	///     lhs: vec![Id(1, X)],
+	///     rhs: 1,
+	/// };
+	///
+	/// eq.simplify_scalars();
+	///
+	/// assert_eq!(eq.lhs, simplified_eq.lhs);
+	/// assert_eq!(eq.rhs, simplified_eq.rhs);
+	/// ```
+	pub fn simplify_scalars(&mut self) {
+		(self.lhs, self.rhs) =
+			self.lhs
+				.iter()
+				.fold((Vec::new(), self.rhs), |(mut lhs, mut rhs), next| {
+					match next {
+						i @ EqMember::Id(..) => lhs.push(*i),
+						EqMember::Scalar(s) => rhs -= *s,
+					};
+					(lhs, rhs)
+				});
+	}
 }
 
 impl<Id, Sc> SysEq<Id, Sc>
