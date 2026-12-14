@@ -5,7 +5,7 @@
 extern crate alloc;
 extern crate std;
 
-use crate::math::Scalar;
+use crate::math::{Ratio, Scalar};
 use crate::matrix::Matrix;
 
 use core::cmp::{Eq, PartialEq};
@@ -76,13 +76,6 @@ where
 	pub value: Ratio<Sc>,
 }
 
-/// A rational scalar.
-#[expect(clippy::exhaustive_structs, reason = "this struct is exhaustive")]
-#[derive(Clone, Copy, Debug)]
-pub struct Ratio<Sc>(pub Sc, pub Sc)
-where
-	Sc: Scalar;
-
 /// A system of [`Equation`]s, represented as a matrix.
 ///
 /// You can build one from an iterator of equations.
@@ -129,8 +122,9 @@ where
 	/// Solve this equation.
 	///
 	/// ```
-	/// use cpl::eq_solver::{Equation, Ratio, SolvedEq};
+	/// use cpl::eq_solver::{Equation, SolvedEq};
 	/// use cpl::eq_solver::EqMember::{Id, Scalar};
+	/// use cpl::math::Ratio;
 	///
 	/// // if it's more convenient for you, you can use &str or such.
 	/// // see the Identifier trait
@@ -184,51 +178,6 @@ where
 	}
 }
 
-impl<Sc> Ratio<Sc>
-where
-	Sc: Scalar + Ord,
-{
-	/// Simplify this fraction.
-	///
-	/// ```
-	/// use cpl::eq_solver::Ratio;
-	///
-	/// assert_eq!(
-	///     Ratio(6, 3).simplify(),
-	///     Ratio(2, 1)
-	/// );
-	/// ```
-	pub fn simplify(self) -> Self {
-		fn gcd<Sc>(x: Sc, y: Sc) -> Sc
-		where
-			Sc: Scalar + Ord,
-		{
-			if y == Sc::neutral() { x } else { gcd(y, x % y) }
-		}
-
-		let frac = self.normalize_sign();
-		let gcd = gcd(frac.0, frac.1);
-		Self(frac.0 / gcd, frac.1 / gcd)
-	}
-
-	/// Normalize this rational.
-	///
-	/// `pos / pos`, or `neg / pos`.
-	fn normalize_sign(self) -> Self {
-		use core::cmp::Ordering::*;
-
-		let zero = Sc::neutral();
-		match (self.0.cmp(&zero), self.1.cmp(&zero)) {
-			// invalid
-			(_, Equal) => self,
-			(Equal, Greater) => self,
-			(Equal, Less) => Ratio(self.0, -self.1),
-			(Greater, Greater) | (Less, Greater) => self,
-			(Less, Less) | (Greater, Less) => Ratio(-self.0, -self.1),
-		}
-	}
-}
-
 impl<Id, Sc> SysEq<Id, Sc>
 where
 	Id: Identifier,
@@ -247,8 +196,7 @@ where
 		for id in eq.lhs.iter().filter_map(|x| match x {
 			EqMember::Id(_, i) => Some(i),
 			EqMember::Scalar(_) => None,
-		})
-		{
+		}) {
 			if !self.ids.contains(id) {
 				self.ids.push(*id);
 			}
@@ -257,8 +205,7 @@ where
 
 	/// Add an equation to this system, unless it includes new identifiers.
 	pub fn push_eq_weak(&mut self, eq: Equation<Id, Sc>) -> Option<()> {
-		eq
-			.lhs
+		eq.lhs
 			.iter()
 			.filter_map(|x| match x {
 				EqMember::Id(_, i) => Some(i),
@@ -280,7 +227,11 @@ where
 	/// Get the index of an ID's column, if it's in the system.
 	#[expect(dead_code, reason = "TODO")]
 	fn index_of(&self, id: Id) -> Option<usize> {
-		self.ids.iter().enumerate().find(|(_, i)| **i == id).map(|(i, _)| i)
+		self.ids
+			.iter()
+			.enumerate()
+			.find(|(_, i)| **i == id)
+			.map(|(i, _)| i)
 	}
 }
 
@@ -322,18 +273,9 @@ where
 	}
 }
 
-impl<Sc> PartialEq for Ratio<Sc>
-where
-	Sc: Scalar + Ord,
-{
-	fn eq(&self, other: &Self) -> bool {
-		let Ratio(s_n, s_d) = self.simplify();
-		let Ratio(o_n, o_d) = other.simplify();
-		s_n == o_n && s_d == o_d
-	}
-}
-
-impl<Sc> Eq for Ratio<Sc> where Sc: Scalar + Ord {}
+////////////////////////////////////////
+// tests
+////////////////////////////////////////
 
 #[cfg(test)]
 mod test {
