@@ -141,7 +141,7 @@ where
 			|(curr_id, curr_num), next| match next {
 				Scalar(num) => Ok((curr_id, curr_num + *num)),
 				// 0 * variable
-				Ident(next_denom, next_id) if *next_denom == Sc::neutral() => {
+				Ident(next_denom, next_id) if *next_denom == Sc::ADD_IDENTITY => {
 					Ok((curr_id, curr_num))
 				},
 				Ident(next_denom, next_id) => match (curr_id, next_id) {
@@ -205,7 +205,7 @@ where
 
 	/// Push an equation whose IDs are already known (in the system).
 	fn push_eq_known_ids(&mut self, eq: Equation<Id, Sc>) {
-		let mut _v: Vec<_> = iter::repeat_n(Sc::neutral(), self.ids.len()).collect();
+		let mut _v: Vec<_> = iter::repeat_n(Sc::ADD_IDENTITY, self.ids.len()).collect();
 		for _i in eq.lhs {
 			todo!()
 		}
