@@ -49,7 +49,7 @@ where
 		coords: [usize; 2],
 		/// Error encountered.
 		#[source]
-		err: E,
+		err:    E,
 	},
 
 	/// Rows have mismatched lens (i.e., matrix is not rectangular).
@@ -58,8 +58,8 @@ where
 		/// How long lines were so far.
 		expected: usize,
 		/// How long the unexpected len was.
-		got: usize,
-	}
+		got:      usize,
+	},
 }
 
 ////////////////////////////////////////
@@ -120,12 +120,11 @@ where
 {
 	/// Build a matrix from its contents.
 	pub fn from_components(dims: [usize; N], cells: &[T]) -> Option<Self> {
-		(dims.iter().product::<usize>() == cells.len())
-			.then(|| Self {
-				len: dims,
-				offsets: Self::offsets_from_len(dims),
-				vec: cells.to_vec(),
-			})
+		(dims.iter().product::<usize>() == cells.len()).then(|| Self {
+			len:     dims,
+			offsets: Self::offsets_from_len(dims),
+			vec:     cells.to_vec(),
+		})
 	}
 }
 
@@ -202,11 +201,13 @@ impl<T> Matrix<T, 2> {
 			.lines()
 			.enumerate()
 			.map(|(y, line)| {
-				line
-					.chars()
+				line.chars()
 					.enumerate()
 					.map(|(x, c)| {
-						parse(c).map_err(|e| ParseErr::CellErr { coords: [y, x], err: e })
+						parse(c).map_err(|e| ParseErr::CellErr {
+							coords: [y, x],
+							err:    e,
+						})
 					})
 					.collect::<Result<Vec<T>, ParseErr<E>>>()
 			})
@@ -215,9 +216,9 @@ impl<T> Matrix<T, 2> {
 		let y = lines.len();
 		if y == 0 {
 			return Ok(Self {
-				len: [0, 0],
+				len:     [0, 0],
 				offsets: [0, 0],
-				vec: Vec::new(),
+				vec:     Vec::new(),
 			});
 		}
 		let x = lines
@@ -230,9 +231,9 @@ impl<T> Matrix<T, 2> {
 			})?;
 
 		Ok(Self {
-			len: [y, x],
+			len:     [y, x],
 			offsets: Self::offsets_from_len([y, x]),
-			vec: lines.into_iter().flatten().collect(),
+			vec:     lines.into_iter().flatten().collect(),
 		})
 	}
 }
@@ -270,13 +271,13 @@ where
 			.lines()
 			.enumerate()
 			.map(|(y, line)| {
-				line
-					.split(pat)
+				line.split(pat)
 					.enumerate()
 					.map(|(x, s)| {
-						s
-							.parse::<T>()
-							.map_err(|e| ParseErr::CellErr { coords: [y, x], err: e })
+						s.parse::<T>().map_err(|e| ParseErr::CellErr {
+							coords: [y, x],
+							err:    e,
+						})
 					})
 					.collect::<Result<Vec<T>, ParseErr<T::Err>>>()
 			})
@@ -285,9 +286,9 @@ where
 		let y = lines.len();
 		if y == 0 {
 			return Ok(Self {
-				len: [0, 0],
+				len:     [0, 0],
 				offsets: [0, 0],
-				vec: Vec::new(),
+				vec:     Vec::new(),
 			});
 		}
 		let x = lines
@@ -300,9 +301,9 @@ where
 			})?;
 
 		Ok(Self {
-			len: [y, x],
+			len:     [y, x],
 			offsets: Self::offsets_from_len([y, x]),
-			vec: lines.into_iter().flatten().collect(),
+			vec:     lines.into_iter().flatten().collect(),
 		})
 	}
 }
