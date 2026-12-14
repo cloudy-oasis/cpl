@@ -8,19 +8,22 @@ pub use aug_matrix::AugmentedMatrix2;
 
 extern crate alloc;
 
+use core::error::Error;
 use core::iter;
 use core::ops::{Index, IndexMut};
+use core::str::{FromStr, pattern::Pattern};
 
 use alloc::vec::Vec;
 
 use itertools::Itertools as _;
+use thiserror::Error;
 
 ////////////////////////////////////////
 // type definitions
 ////////////////////////////////////////
 
 /// An `n`-dimension matrix, backed by a [`Vec`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Matrix<T, const N: usize> {
 	/// The dimensions of the matrix.
 	len: [usize; N],
@@ -30,6 +33,33 @@ pub struct Matrix<T, const N: usize> {
 
 	/// Inner data.
 	vec: Vec<T>,
+}
+
+/// Error while parsing a matrix.
+#[derive(Clone, Debug, Error)]
+#[non_exhaustive]
+pub enum ParseErr<E>
+where
+	E: Error,
+{
+	/// Error while parsing a cell.
+	#[error("error while parsing cell .coords: .err")]
+	CellErr {
+		/// Coordinates of the cell.
+		coords: [usize; 2],
+		/// Error encountered.
+		#[source]
+		err: E,
+	},
+
+	/// Rows have mismatched lens (i.e., matrix is not rectangular).
+	#[error("mismatched row lens: expected .expected, got .expected")]
+	MismatchedRowLens {
+		/// How long lines were so far.
+		expected: usize,
+		/// How long the unexpected len was.
+		got: usize,
+	}
 }
 
 ////////////////////////////////////////
@@ -86,6 +116,21 @@ impl<T, const N: usize> Matrix<T, N> {
 
 impl<T, const N: usize> Matrix<T, N>
 where
+	T: Clone,
+{
+	/// Build a matrix from its contents.
+	pub fn from_components(dims: [usize; N], cells: &[T]) -> Option<Self> {
+		(dims.iter().product::<usize>() == cells.len())
+			.then(|| Self {
+				len: dims,
+				offsets: Self::offsets_from_len(dims),
+				vec: cells.to_vec(),
+			})
+	}
+}
+
+impl<T, const N: usize> Matrix<T, N>
+where
 	T: Clone + Default,
 {
 	/// Build a matrix of `T::default()`.
@@ -104,14 +149,161 @@ impl<T> Matrix<T, 2> {
 		self.vec.chunks(self.len[1])
 	}
 
-	/// Push a row, if it has the right len.
-	pub fn push_row(&mut self, _row: &[T]) -> Option<()> {
-		todo!()
-		// if row.len() == self.len[1] {
-		// 	self.vec.extend(row);
-		// 	self.len[1] += 1;
-		// 	todo!()
-		// }
+	/// Parse from a string where each character represents a cell.
+	///
+	/// ```
+	/// use cpl::matrix::Matrix;
+	///
+	/// # use thiserror::Error;
+	///
+	/// #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+	/// enum Cell {
+	///     Empty,
+	///     Filled,
+	/// }
+	///
+	/// use Cell::{Empty, Filled};
+	///
+	/// # #[derive(Error)]
+	/// #[derive(Clone, Copy, Debug)]
+	/// # #[error("error while parsing cell")]
+	/// struct CellParseErr;
+	///
+	/// // impl Error for CellParseErr...
+	///
+	/// fn parse(c: char) -> Result<Cell, CellParseErr> {
+	///     match c {
+	///         '.' => Ok(Empty),
+	///         '#' => Ok(Filled),
+	///         _ => Err(CellParseErr),
+	///     }
+	/// }
+	///
+	/// let s = ".#.\n#.#\n.#.\n";
+	/// let parsed = Matrix::parse_from_chars(s, parse).unwrap();
+	/// let from_array = Matrix::from_components(
+	///         [3, 3],
+	///         &[
+	///             Empty,  Filled, Empty,
+	///             Filled, Empty,  Filled,
+	///             Empty,  Filled, Empty,
+	///         ],
+	///     )
+	///     .unwrap();
+	///
+	/// assert_eq!(parsed, from_array);
+	/// ```
+	pub fn parse_from_chars<E, P>(s: &str, mut parse: P) -> Result<Self, ParseErr<E>>
+	where
+		E: Error,
+		P: FnMut(char) -> Result<T, E>,
+	{
+		let lines = s
+			.lines()
+			.enumerate()
+			.map(|(y, line)| {
+				line
+					.chars()
+					.enumerate()
+					.map(|(x, c)| {
+						parse(c).map_err(|e| ParseErr::CellErr { coords: [y, x], err: e })
+					})
+					.collect::<Result<Vec<T>, ParseErr<E>>>()
+			})
+			.collect::<Result<Vec<Vec<T>>, ParseErr<E>>>()?;
+
+		let y = lines.len();
+		if y == 0 {
+			return Ok(Self {
+				len: [0, 0],
+				offsets: [0, 0],
+				vec: Vec::new(),
+			});
+		}
+		let x = lines
+			.iter()
+			.map(|l| l.len())
+			.all_equal_value()
+			.map_err(|e| {
+				let [expected, got] = e.0.expect("already returned if there are no values");
+				ParseErr::MismatchedRowLens { expected, got }
+			})?;
+
+		Ok(Self {
+			len: [y, x],
+			offsets: Self::offsets_from_len([y, x]),
+			vec: lines.into_iter().flatten().collect(),
+		})
+	}
+}
+
+impl<T> Matrix<T, 2>
+where
+	T: FromStr,
+	<T as FromStr>::Err: Error,
+{
+	/// Parse a matrix from lines and a way to split them.
+	///
+	/// ```
+	/// use cpl::matrix::Matrix;
+	///
+	/// let s = "0 1 2\n3 4 5\n6 7 8\n";
+	/// let parsed = Matrix::<i32, 2>::parse_from_split(s, ' ').unwrap();
+	/// let from_array = Matrix::from_components(
+	///         [3, 3],
+	///         &[
+	///             0, 1, 2,
+	///             3, 4, 5,
+	///             6, 7, 8,
+	///         ],
+	///     )
+	///     .unwrap();
+	///
+	/// assert_eq!(parsed, from_array)
+	/// ```
+	pub fn parse_from_split<P>(s: &str, pat: P) -> Result<Self, ParseErr<T::Err>>
+	where
+		// not perfect, but as of today all Pattern types are also Copy
+		P: Pattern + Copy,
+	{
+		let lines = s
+			.lines()
+			.enumerate()
+			.map(|(y, line)| {
+				line
+					.split(pat)
+					.enumerate()
+					.map(|(x, s)| {
+						s
+							.parse::<T>()
+							.map_err(|e| ParseErr::CellErr { coords: [y, x], err: e })
+					})
+					.collect::<Result<Vec<T>, ParseErr<T::Err>>>()
+			})
+			.collect::<Result<Vec<Vec<T>>, ParseErr<T::Err>>>()?;
+
+		let y = lines.len();
+		if y == 0 {
+			return Ok(Self {
+				len: [0, 0],
+				offsets: [0, 0],
+				vec: Vec::new(),
+			});
+		}
+		let x = lines
+			.iter()
+			.map(|l| l.len())
+			.all_equal_value()
+			.map_err(|e| {
+				let [expected, got] = e.0.expect("already returned if there are no values");
+				ParseErr::MismatchedRowLens { expected, got }
+			})?;
+
+		Ok(Self {
+			len: [y, x],
+			offsets: Self::offsets_from_len([y, x]),
+			vec: lines.into_iter().flatten().collect(),
+		})
 	}
 }
 
@@ -162,6 +354,10 @@ impl<T, const N: usize> IndexMut<[usize; N]> for Matrix<T, N> {
 		&mut self.vec[index]
 	}
 }
+
+////////////////////////////////////////
+// tests
+////////////////////////////////////////
 
 #[cfg(test)]
 mod test {
