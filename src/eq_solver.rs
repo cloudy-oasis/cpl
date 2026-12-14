@@ -1,4 +1,4 @@
-//! Solving systems of equations.
+//! Utilities for equations, systems, and solving them.
 
 #![cfg(feature = "std")]
 
@@ -23,7 +23,7 @@ use thiserror::Error;
 ///
 /// E.g., in `x + y - 1 = 0`, these would be `x`, `y`, `-1`, and `0`.
 #[expect(clippy::exhaustive_enums, reason = "this enum is exhaustive")]
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EqMember<Id, Sc>
 where
 	Id: Identifier,
@@ -127,11 +127,11 @@ where
 	///
 	/// let solution = eq.solve();
 	///
-	/// assert!(matches!(
+	/// assert_eq!(
 	///     solution,
 	///     // X == 1
-	///     Ok(SolvedEq { id: X, value: Ratio(1, 1) })
-	/// ));
+	///     Ok(SolvedEq { id: X, value: Ratio(1, 1) }),
+	/// );
 	/// ```
 	pub fn solve(&self) -> Result<SolvedEq<Id, Sc>, SolutionErr> {
 		use EqMember::{Id as Ident, Scalar};
@@ -140,10 +140,6 @@ where
 			(None, -self.rhs),
 			|(curr_id, curr_num), next| match next {
 				Scalar(num) => Ok((curr_id, curr_num + *num)),
-				// 0 * variable
-				Ident(next_denom, next_id) if *next_denom == Sc::ADD_IDENTITY => {
-					Ok((curr_id, curr_num))
-				},
 				Ident(next_denom, next_id) => match (curr_id, next_id) {
 					(None, next_id) => Ok((Some((*next_denom, *next_id)), curr_num)),
 					(Some((curr_denom, curr_id)), next_id) => {
@@ -159,10 +155,14 @@ where
 
 		let (denom, id) = id.ok_or(SolutionErr::NoVariables)?;
 
-		Ok(SolvedEq {
-			id,
-			value: Ratio(-num, denom),
-		})
+		if denom != Sc::ADD_IDENTITY {
+			Ok(SolvedEq {
+				id,
+				value: Ratio(-num, denom),
+			})
+		} else {
+			Err(SolutionErr::NoVariables)
+		}
 	}
 }
 

@@ -109,6 +109,12 @@ where
 			(Less, Less) | (Greater, Less) => Ratio(-self.0, -self.1),
 		}
 	}
+
+	/// Convert to an integer scalar, if possible.
+	pub fn as_int(self) -> Option<Sc> {
+		let x = self.simplify();
+		(x.1 == Sc::MUL_IDENTITY).then_some(x.0)
+	}
 }
 
 ////////////////////////////////////////
