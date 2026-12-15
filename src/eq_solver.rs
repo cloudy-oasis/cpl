@@ -27,7 +27,7 @@ use thiserror::Error;
 pub enum EqMember<Id, Sc>
 where
 	Id: Identifier,
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	/// An identifier.
 	Id(Sc, Id),
@@ -42,7 +42,7 @@ where
 pub struct Equation<Id, Sc>
 where
 	Id: Identifier,
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	/// Left-hand side.
 	pub lhs: Vec<EqMember<Id, Sc>>,
@@ -56,7 +56,7 @@ where
 pub struct SolvedEq<Id, Sc>
 where
 	Id: Identifier,
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	/// The idenfier solved for.
 	pub id:    Id,
@@ -71,7 +71,7 @@ where
 pub struct SysEq<Id, Sc>
 where
 	Id: Identifier,
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	/// A list of identifiers used in this matrix, one per column.
 	ids: Vec<Id>,
@@ -105,7 +105,7 @@ pub enum SolutionErr {
 impl<Id, Sc> Equation<Id, Sc>
 where
 	Id: Identifier,
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	/// Solve this equation.
 	///
@@ -208,7 +208,7 @@ where
 impl<Id, Sc> SysEq<Id, Sc>
 where
 	Id: Identifier,
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	/// Build an empty system.
 	pub fn new() -> Self {
@@ -269,7 +269,7 @@ where
 impl<Id, Sc> Default for SysEq<Id, Sc>
 where
 	Id: Identifier,
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	fn default() -> Self {
 		Self::new()
@@ -279,7 +279,7 @@ where
 impl<Id, Sc> FromIterator<Equation<Id, Sc>> for SysEq<Id, Sc>
 where
 	Id: Identifier,
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	fn from_iter<I>(iter: I) -> Self
 	where

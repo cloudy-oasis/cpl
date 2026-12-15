@@ -1,5 +1,6 @@
 //! Generic mathematical constructs.
 
+use core::cmp::Ordering;
 use core::hash::Hash;
 use core::ops::{
 	Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, RemAssign, Sub, SubAssign,
@@ -30,6 +31,9 @@ pub trait Scalar:
 
 	/// A neutral scalar by multiplication (e.g., `1`).
 	const MUL_IDENTITY: Self;
+
+	/// Compare to `Self::ADD_IDENTITY` (i.e. "get this scalar's sign").
+	fn cmp_add_identity(self) -> Ordering;
 }
 
 /// An identifier for a variable (such as in an equation).
@@ -76,7 +80,7 @@ where
 
 impl<Sc> Ratio<Sc>
 where
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	/// Simplify this fraction.
 	///
@@ -100,7 +104,7 @@ where
 	pub fn normalize_sign(self) -> Self {
 		use core::cmp::Ordering::*;
 
-		match (self.0.cmp(&Sc::ADD_IDENTITY), self.1.cmp(&Sc::ADD_IDENTITY)) {
+		match (self.0.cmp_add_identity(), self.1.cmp_add_identity()) {
 			// invalid
 			(_, Equal) => self,
 			(Equal, Greater) => self,
@@ -123,7 +127,7 @@ where
 
 impl<Sc> PartialEq for Ratio<Sc>
 where
-	Sc: Scalar + Ord,
+	Sc: Scalar,
 {
 	fn eq(&self, other: &Self) -> bool {
 		let Ratio(s_n, s_d) = self.simplify();
@@ -132,34 +136,52 @@ where
 	}
 }
 
-impl<Sc> Eq for Ratio<Sc> where Sc: Scalar + Ord {}
+impl<Sc> Eq for Ratio<Sc> where Sc: Scalar {}
 
 impl Scalar for i8 {
 	const ADD_IDENTITY: i8 = 0;
 	const MUL_IDENTITY: i8 = 1;
+	fn cmp_add_identity(self) -> Ordering {
+		self.cmp(&0)
+	}
 }
 
 impl Scalar for i16 {
 	const ADD_IDENTITY: i16 = 0;
 	const MUL_IDENTITY: i16 = 1;
+	fn cmp_add_identity(self) -> Ordering {
+		self.cmp(&0)
+	}
 }
 
 impl Scalar for i32 {
 	const ADD_IDENTITY: i32 = 0;
 	const MUL_IDENTITY: i32 = 1;
+	fn cmp_add_identity(self) -> Ordering {
+		self.cmp(&0)
+	}
 }
 
 impl Scalar for i64 {
 	const ADD_IDENTITY: i64 = 0;
 	const MUL_IDENTITY: i64 = 1;
+	fn cmp_add_identity(self) -> Ordering {
+		self.cmp(&0)
+	}
 }
 
 impl Scalar for i128 {
 	const ADD_IDENTITY: i128 = 0;
 	const MUL_IDENTITY: i128 = 1;
+	fn cmp_add_identity(self) -> Ordering {
+		self.cmp(&0)
+	}
 }
 
 impl Scalar for isize {
 	const ADD_IDENTITY: isize = 0;
 	const MUL_IDENTITY: isize = 1;
+	fn cmp_add_identity(self) -> Ordering {
+		self.cmp(&0)
+	}
 }
