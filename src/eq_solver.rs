@@ -8,6 +8,7 @@ extern crate std;
 use crate::math::{Identifier, Ratio, Scalar};
 
 use core::cmp::{Eq, PartialEq};
+use core::ops::ControlFlow::{self, Break, Continue};
 
 use alloc::vec::Vec;
 
@@ -70,41 +71,73 @@ where
 	/// Left-hand side.
 	pub lhs: HashMap<Id, Sc>,
 	/// Right-hand side.
-	pub rhs: Sc,
+	pub rhs: Ratio<Sc>,
 }
 
-/// A system of [`LinEq`]s, represented as a matrix.
+/// A system of [`LinEq`]s.
 ///
 /// You can build one from an iterator of equations.
 #[derive(Clone, Debug)]
-pub struct SysLinEq<Id, Sc>
+#[expect(clippy::exhaustive_enums, reason = "this enum is exhaustive")]
+pub enum SysLinEq<Id, Sc>
 where
 	Id: Identifier,
 	Sc: Scalar,
 {
-	/// A list of identifiers with known solutions.
-	#[expect(dead_code, reason = "TODO")]
-	ids: HashMap<Id, Sc>,
-	/// This system's equations.
-	eqs: Vec<LinEq<Id, Sc>>,
+	/// This system is partially solved.
+	Partial {
+		/// IDs known so far.
+		ids: HashMap<Id, Ratio<Sc>>,
+		/// Remaining system.
+		sys: Vec<SimpleLinEq<Id, Sc>>,
+	},
+
+	/// This system is solved.
+	Complete(SysLinSolution<Id, Sc>),
+
+	/// Error while solving this system.
+	Err(SolutionErr<Id, Sc>),
 }
+
+/// A solution to a system of linear equations.
+#[derive(Clone, Debug)]
+pub struct SysLinSolution<Id, Sc>(HashMap<Id, Ratio<Sc>>)
+where
+	Id: Identifier,
+	Sc: Scalar;
 
 /// Error while solving an equation.
 #[derive(Clone, Debug, Eq, Error, PartialEq)]
 #[non_exhaustive]
-pub enum SolutionErr {
+pub enum SolutionErr<Id, Sc>
+where
+	Id: Identifier,
+	Sc: Scalar,
+{
 	/// This equation has no solution.
 	#[error("this equation has no solution")]
 	NoSolution,
 	/// This equation cannot be solved because it has too many variables.
-	#[error("this equation cannot be solved because it has too many variables")]
-	TooManyVariables,
+	#[error(
+		"this equation is unsolvable because it has too many variables: expected .expected, got .actual"
+	)]
+	TooManyVariables {
+		/// Expected number of variables.
+		expected: usize,
+		/// Actual number of variables.
+		actual:   usize,
+	},
 	/// This equation has no variables to solve for.
 	#[error("this equation has no variables to solve for")]
 	NoVariables,
-	/// The scalar type cannot represent the solution, typically for rationals.
-	#[error("this scalar type cannot represent the solution")]
-	InexactSolution,
+	/// Multiple values were found for a single variable.
+	#[error("variable .id couldn't be solved because it needs to be .values.0 and .values.1")]
+	ValueConflict {
+		/// The variable that couldn't be solved.
+		id:     Id,
+		/// The conflicting values.
+		values: (Ratio<Sc>, Ratio<Sc>),
+	},
 }
 
 ////////////////////////////////////////
@@ -122,6 +155,7 @@ where
 	/// use std::collections::HashMap;
 	/// use cpl::eq_solver::{LinEq, SimpleLinEq};
 	/// use cpl::eq_solver::EqMember::{Id, Scalar as Sc};
+	/// use cpl::math::Ratio;
 	///
 	/// // 2x + 3y + 30 + 20 == x + 2y + 10
 	/// let eq = LinEq {
@@ -136,7 +170,7 @@ where
 	///         ("y", 3),
 	///         ("z", -2),
 	///     ]),
-	///     rhs: -40,
+	///     rhs: Ratio::from(-40),
 	/// };
 	///
 	/// assert_eq!(eq.simplify(), simplified);
@@ -173,7 +207,7 @@ where
 
 		SimpleLinEq {
 			lhs: lhs_ids,
-			rhs: rhs_scalar - lhs_scalar,
+			rhs: (rhs_scalar - lhs_scalar).into(),
 		}
 	}
 }
@@ -184,36 +218,62 @@ where
 	Sc: Scalar,
 {
 	/// Solve this equation.
-	pub fn solve(mut self) -> Result<(Id, Ratio<Sc>), SolutionErr> {
-		self.remove_zero_ids();
-
+	pub fn solve(self) -> Result<(Id, Ratio<Sc>), SolutionErr<Id, Sc>> {
 		let Some([(&id, &sc)]) = self
 			.lhs
 			.iter()
+			.filter(|(_, sc)| **sc != Sc::ADD_IDENTITY)
 			.collect_array()
 		else {
-			return match self.lhs.len() {
+			return match self
+				.lhs
+				.iter()
+				.filter(|(_, sc)| **sc != Sc::ADD_IDENTITY)
+				.count()
+			{
 				0 => Err(SolutionErr::NoVariables),
-				2.. => Err(SolutionErr::TooManyVariables),
 				1 => unreachable!("collect_array failed, the len shouldn't be 1"),
+				i => Err(SolutionErr::TooManyVariables {
+					expected: 1,
+					actual:   i,
+				}),
 			};
 		};
 
 		if sc == Sc::ADD_IDENTITY {
-			unreachable!("we just pruned zero-coef IDs");
+			unreachable!("we skipped zero-coef IDs");
 		}
 
-		Ok((id, Ratio(self.rhs, sc)))
+		Ok((id, self.rhs / sc.into()))
 	}
 
-	/// Prune variables with zero coefficients.
-	fn remove_zero_ids(&mut self) {
-		self.lhs = self
-			.lhs
-			.iter()
-			.map(|(id, sc)| (*id, *sc))
-			.filter(|(_, sc)| *sc != Sc::ADD_IDENTITY)
-			.collect();
+	/// Substitute IDs by their values.
+	///
+	/// Returns `Some(())` if any IDs could be substituted, `None` otherwise.
+	pub fn substitute_ids(&mut self, known_ids: &HashMap<Id, Ratio<Sc>>) -> Option<()> {
+		let (remaining_ids, solved_ratio): (HashMap<Id, Sc>, Ratio<Sc>) = self.lhs.iter().fold(
+			(HashMap::new(), Ratio::from(Sc::ADD_IDENTITY)),
+			|(mut rem_ids, mut solved_sc), (next_id, next_sc)| {
+				match known_ids.get(next_id) {
+					Some(known_ratio) => {
+						solved_sc += *known_ratio * *next_sc;
+					},
+					None => {
+						let None = rem_ids.insert(*next_id, *next_sc) else {
+							unreachable!("got a duplicate key from a hashmap")
+						};
+					},
+				}
+				(rem_ids, solved_sc)
+			},
+		);
+
+		let any_solved = remaining_ids.len() != self.lhs.len();
+
+		self.lhs = remaining_ids;
+		self.rhs -= solved_ratio;
+
+		any_solved.then_some(())
 	}
 }
 
@@ -224,15 +284,92 @@ where
 {
 	/// Build an empty system.
 	pub fn new() -> Self {
-		Self {
+		Self::Partial {
 			ids: HashMap::new(),
-			eqs: Vec::new(),
+			sys: Vec::new(),
 		}
 	}
 
-	/// Add an equation to this system.
-	pub fn push_eq(&mut self, eq: LinEq<Id, Sc>) {
-		self.eqs.push(eq);
+	/// Try to solve this system, at least partially.
+	///
+	/// Returns `Ok(solution)` if the system could be *fully* solved; if it
+	/// couldn't, then it returns a partially solved system or an error.
+	///
+	/// I know it's a bit ugly.
+	pub fn solve(mut self) -> Result<SysLinSolution<Id, Sc>, Self> {
+		match &self {
+			Self::Complete(s) => Ok(s.clone()),
+			Self::Err(_) => Err(self),
+			Self::Partial { .. } => loop {
+				match self.step_solve() {
+					Ok(Continue(())) => continue,
+					Ok(Break(())) => break Err(self),
+					Err(e) => break Err(Self::Err(e)),
+				}
+			},
+		}
+	}
+
+	/// Try to make some progress in solving this system.
+	///
+	/// Returns `Ok(Continue)` if progress was made, `Ok(Break)` if not
+	/// (including if this is an invalid variant), or `Err` if an error
+	/// occured while solving.
+	fn step_solve(&mut self) -> Result<ControlFlow<()>, SolutionErr<Id, Sc>> {
+		match self {
+			Self::Partial { ids, sys } => {
+				let substitute_progress = sys.iter_mut().any(|eq| eq.substitute_ids(ids).is_some());
+
+				let (new_ids, rem_eqs) = sys.iter().try_fold(
+					(HashMap::new(), Vec::new()),
+					|(mut new_ids, mut rem_eqs), eq| {
+						match eq.clone().solve() {
+							Ok((id, ratio)) => {
+								// if this conflicts with a previously solved value
+								if let Some(prev_ratio) =
+									new_ids.insert(id, ratio).filter(|x| *x != ratio)
+								{
+									Err(SolutionErr::ValueConflict {
+										id,
+										values: (prev_ratio, ratio),
+									})
+								} else {
+									Ok((new_ids, rem_eqs))
+								}
+							},
+							Err(SolutionErr::TooManyVariables { .. }) => {
+								rem_eqs.push(eq.clone());
+								Ok((new_ids, rem_eqs))
+							},
+							Err(e) => Err(e),
+						}
+					},
+				)?;
+
+				let progress = substitute_progress || (ids.len() != new_ids.len());
+
+				*ids = new_ids;
+				*sys = rem_eqs;
+
+				if progress {
+					Ok(Continue(()))
+				} else {
+					Ok(Break(()))
+				}
+			},
+			_ => Ok(Break(())),
+		}
+	}
+}
+
+impl<Id, Sc> SysLinSolution<Id, Sc>
+where
+	Id: Identifier,
+	Sc: Scalar,
+{
+	/// Consume this solution to get the inner value.
+	pub fn into_inner(self) -> HashMap<Id, Ratio<Sc>> {
+		self.0
 	}
 }
 
@@ -259,15 +396,10 @@ where
 	where
 		I: IntoIterator<Item = LinEq<Id, Sc>>,
 	{
-		let eqs: Vec<LinEq<_, _>> = iter.into_iter().collect();
-
-		let mut sys = Self::new();
-
-		for eq in eqs {
-			sys.push_eq(eq);
+		Self::Partial {
+			ids: HashMap::new(),
+			sys: iter.into_iter().map(|eq| eq.simplify()).collect(),
 		}
-
-		sys
 	}
 }
 
@@ -275,112 +407,28 @@ where
 // tests
 ////////////////////////////////////////
 
-// #[cfg(test)]
-// mod test {
-// 	extern crate alloc;
-// 	extern crate std;
-//
-// 	use alloc::vec::Vec;
-// 	use std::{format, vec};
-//
-// 	#[test]
-// 	fn eq_solve() {
-// 		use super::EqMember::{self, Id, Scalar as Sc};
-// 		use super::{LinEq, Ratio, Solution, SolutionErr};
-//
-// 		let eqs: &[(
-// 			(Vec<EqMember<_, _>>, _),
-// 			Result<Solution<_, _>, SolutionErr>,
-// 		)] = &[
-// 			// VALID EQUATIONS
-// 			// 1 * x + 0 == 0 ==> x == 0
-// 			(
-// 				(vec![Id(1, "x"), Sc(0)], 0),
-// 				Ok(Solution {
-// 					id:    "x",
-// 					value: Ratio(0, 1),
-// 				}),
-// 			),
-// 			// 2 * x + 0 == 0 ==> x == 0
-// 			(
-// 				(vec![Id(2, "x"), Sc(0)], 0),
-// 				Ok(Solution {
-// 					id:    "x",
-// 					value: Ratio(0, 1),
-// 				}),
-// 			),
-// 			// 1 * x + 2 == 3 ==> x == 1
-// 			(
-// 				(vec![Id(1, "x"), Sc(2)], 3),
-// 				Ok(Solution {
-// 					id:    "x",
-// 					value: Ratio(1, 1),
-// 				}),
-// 			),
-// 			// 2 * x + 0 == 3 ==> x == 3/2
-// 			(
-// 				(vec![Id(2, "x"), Sc(0)], 3),
-// 				Ok(Solution {
-// 					id:    "x",
-// 					value: Ratio(3, 2),
-// 				}),
-// 			),
-// 			// 2 * x + 3 == 10 ==> x == 7/2
-// 			(
-// 				(vec![Id(2, "x"), Sc(3)], 10),
-// 				Ok(Solution {
-// 					id:    "x",
-// 					value: Ratio(7, 2),
-// 				}),
-// 			),
-// 			// 2 * x - 1 == 3 ==> x == 0
-// 			(
-// 				(vec![Id(2, "x"), Sc(-1)], 3),
-// 				Ok(Solution {
-// 					id:    "x",
-// 					value: Ratio(2, 1),
-// 				}),
-// 			),
-// 			// -2 * x + 1 == 7 ==> x == -3
-// 			(
-// 				(vec![Id(-2, "x"), Sc(1)], 7),
-// 				Ok(Solution {
-// 					id:    "x",
-// 					value: Ratio(-3, 1),
-// 				}),
-// 			),
-// 			// -2 * x + 1 == -7 ==> x == 4
-// 			(
-// 				(vec![Id(-2, "x"), Sc(1)], -7),
-// 				Ok(Solution {
-// 					id:    "x",
-// 					value: Ratio(4, 1),
-// 				}),
-// 			),
-// 			// INVALID EQUATIONS
-// 			((vec![], 0), Err(SolutionErr::NoVariables)),
-// 			((vec![], 1), Err(SolutionErr::NoVariables)),
-// 			((vec![Sc(0)], 0), Err(SolutionErr::NoVariables)),
-// 			((vec![Sc(1)], 0), Err(SolutionErr::NoVariables)),
-// 			(
-// 				(vec![Id(1, "x"), Id(1, "y")], 0),
-// 				Err(SolutionErr::TooManyVariables),
-// 			),
-// 			((vec![Id(0, "x")], 1), Err(SolutionErr::NoVariables)),
-// 			((vec![Id(0, "x"), Sc(1)], 2), Err(SolutionErr::NoVariables)),
-// 		];
-//
-// 		for ((lhs, rhs), solution) in eqs {
-// 			assert_eq!(
-// 				*solution,
-// 				LinEq {
-// 					lhs: lhs.to_vec(),
-// 					rhs: *rhs,
-// 				}
-// 				.solve(),
-// 				"{}",
-// 				format!("failed with eq: \"{lhs:?} == {rhs:?}\", expected: {solution:?}"),
-// 			);
-// 		}
-// 	}
-// }
+#[cfg(test)]
+mod test {
+	extern crate alloc;
+	extern crate std;
+
+	use super::*;
+
+	#[test]
+	fn substitute_ids() {
+		let mut eq = SimpleLinEq {
+			lhs: HashMap::from([("x", 1), ("y", 2), ("z", 3)]),
+			rhs: 100.into(),
+		};
+
+		let known_ids = HashMap::from([("x", Ratio::from(10)), ("z", Ratio::from(10))]);
+
+		let simplified_eq = SimpleLinEq {
+			lhs: HashMap::from([("y", 2)]),
+			rhs: 60.into(),
+		};
+
+		eq.substitute_ids(&known_ids);
+		assert_eq!(eq, simplified_eq);
+	}
+}

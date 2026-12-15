@@ -32,7 +32,11 @@ pub trait Scalar:
 	/// A neutral scalar by multiplication (e.g., `1`).
 	const MUL_IDENTITY: Self;
 
-	/// Compare to `Self::ADD_IDENTITY` (i.e. "get this scalar's sign").
+	/// Compare to [`Self::ADD_IDENTITY`] (i.e. "get this scalar's sign").
+	///
+	/// While it's not part of the mathematical definition, it is needed for
+	/// some operations and expecting it to be available is reasonable. I
+	/// will attempt to relax this requirement later.
 	fn cmp_add_identity(self) -> Ordering;
 }
 
@@ -124,6 +128,141 @@ where
 ////////////////////////////////////////
 // trait implementations
 ////////////////////////////////////////
+
+impl<Sc> From<Sc> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	fn from(x: Sc) -> Self {
+		Self(x, Sc::MUL_IDENTITY)
+	}
+}
+
+// TODO: implement the rest of arithmetic for Ratios
+
+impl<Sc> Add<Self> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	type Output = Self;
+	fn add(self, rhs: Self) -> Self {
+		let num = (self.0 * rhs.1) + (rhs.0 * self.1);
+		let denom = self.1 * rhs.1;
+		Self(num, denom)
+	}
+}
+
+impl<Sc> AddAssign<Self> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	fn add_assign(&mut self, rhs: Self) {
+		self.0 *= rhs.1;
+		self.0 += rhs.0 * self.1;
+		self.1 *= rhs.1;
+	}
+}
+
+impl<Sc> Sub<Self> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	type Output = Self;
+	fn sub(self, rhs: Self) -> Self {
+		let num = (self.0 * rhs.1) - (rhs.0 * self.1);
+		let denom = self.1 * rhs.1;
+		Self(num, denom)
+	}
+}
+
+impl<Sc> SubAssign<Self> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	fn sub_assign(&mut self, rhs: Self) {
+		self.0 *= rhs.1;
+		self.0 -= rhs.0 * self.1;
+		self.1 *= rhs.1;
+	}
+}
+
+impl<Sc> Mul<Self> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	type Output = Self;
+	fn mul(self, rhs: Self) -> Self {
+		Self(self.0 * rhs.0, self.1 * rhs.1)
+	}
+}
+
+impl<Sc> MulAssign<Self> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	fn mul_assign(&mut self, rhs: Self) {
+		self.0 *= rhs.0;
+		self.1 *= rhs.1;
+	}
+}
+
+impl<Sc> Div<Self> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	type Output = Self;
+	fn div(self, rhs: Self) -> Self {
+		Self(self.0 * rhs.1, self.1 * rhs.0)
+	}
+}
+
+impl<Sc> DivAssign<Self> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	fn div_assign(&mut self, rhs: Self) {
+		self.0 *= rhs.1;
+		self.1 *= rhs.0;
+	}
+}
+
+impl<Sc> Add<Sc> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	type Output = Self;
+	fn add(self, rhs: Sc) -> Self {
+		Self(self.0 + (rhs * self.1), self.1)
+	}
+}
+
+impl<Sc> AddAssign<Sc> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	fn add_assign(&mut self, rhs: Sc) {
+		self.0 += rhs * self.1;
+	}
+}
+
+impl<Sc> Mul<Sc> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	type Output = Self;
+	fn mul(self, rhs: Sc) -> Self {
+		Self(self.0 * rhs, self.1)
+	}
+}
+
+impl<Sc> MulAssign<Sc> for Ratio<Sc>
+where
+	Sc: Scalar,
+{
+	fn mul_assign(&mut self, rhs: Sc) {
+		self.0 *= rhs;
+	}
+}
 
 impl<Sc> PartialEq for Ratio<Sc>
 where
