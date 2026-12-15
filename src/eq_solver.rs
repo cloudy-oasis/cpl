@@ -296,18 +296,30 @@ where
 	/// couldn't, then it returns a partially solved system or an error.
 	///
 	/// I know it's a bit ugly.
-	pub fn solve(mut self) -> Result<SysLinSolution<Id, Sc>, Self> {
-		match &self {
+	pub fn solve(mut self) -> Result<SysLinSolution<Id, Sc>, SolutionErr<Id, Sc>> {
+		match self {
 			Self::Complete(s) => Ok(s.clone()),
-			Self::Err(_) => Err(self),
-			Self::Partial { .. } => loop {
-				match self.step_solve() {
-					Ok(Continue(())) => continue,
-					Ok(Break(())) => break Err(self),
-					Err(e) => break Err(Self::Err(e)),
+			Self::Err(e) => Err(e),
+			Self::Partial { .. } => {
+				let res: Result<SysLinSolution<Id, Sc>, Self> = loop {
+					match self.step_solve() {
+						Ok(Continue(())) => continue,
+						Ok(Break(())) => break Err(self),
+						Err(e) => break Err(Self::Err(e)),
+					}
+				};
+				match res {
+					Ok(s) => Ok(s),
+					Err(Self::Err(e)) => Err(e),
+					Err(sys) => sys.gauss_reduce(),
 				}
 			},
 		}
+	}
+
+	/// Solve this system using gaussian elimination.
+	fn gauss_reduce(self) -> Result<SysLinSolution<Id, Sc>, SolutionErr<Id, Sc>> {
+		todo!()
 	}
 
 	/// Try to make some progress in solving this system.
