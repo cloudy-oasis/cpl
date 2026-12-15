@@ -6,12 +6,12 @@ extern crate alloc;
 extern crate std;
 
 use crate::math::{Identifier, Ratio, Scalar};
-use crate::matrix::Matrix;
 
 use core::cmp::{Eq, PartialEq};
-use core::iter;
 
 use alloc::vec::Vec;
+
+use std::collections::HashMap;
 
 use thiserror::Error;
 
@@ -53,7 +53,7 @@ where
 /// A solved [`Equation`].
 #[expect(clippy::exhaustive_structs, reason = "this struct is exhaustive")]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SolvedEq<Id, Sc>
+pub struct Solution<Id, Sc>
 where
 	Id: Identifier,
 	Sc: Scalar,
@@ -73,11 +73,11 @@ where
 	Id: Identifier,
 	Sc: Scalar,
 {
-	/// A list of identifiers used in this matrix, one per column.
-	ids: Vec<Id>,
-	/// The inner matrix.
+	/// A list of identifiers with known solutions.
 	#[expect(dead_code, reason = "TODO")]
-	eqs: Matrix<Sc, 2>,
+	ids: HashMap<Id, Sc>,
+	/// This system's equations.
+	eqs: Vec<Equation<Id, Sc>>,
 }
 
 /// Error while solving an equation.
@@ -110,7 +110,7 @@ where
 	/// Solve this equation.
 	///
 	/// ```
-	/// use cpl::eq_solver::{Equation, SolvedEq};
+	/// use cpl::eq_solver::{Equation, Solution};
 	/// use cpl::eq_solver::EqMember::{Id, Scalar};
 	/// use cpl::math::Ratio;
 	///
@@ -130,10 +130,10 @@ where
 	/// assert_eq!(
 	///     solution,
 	///     // X == 1
-	///     Ok(SolvedEq { id: X, value: Ratio(1, 1) }),
+	///     Ok(Solution { id: X, value: Ratio(1, 1) }),
 	/// );
 	/// ```
-	pub fn solve(&self) -> Result<SolvedEq<Id, Sc>, SolutionErr> {
+	pub fn solve(&self) -> Result<Solution<Id, Sc>, SolutionErr> {
 		use EqMember::{Id as Ident, Scalar};
 
 		let (id, num) = self.lhs.iter().try_fold(
@@ -156,7 +156,7 @@ where
 		let (denom, id) = id.ok_or(SolutionErr::NoVariables)?;
 
 		if denom != Sc::ADD_IDENTITY {
-			Ok(SolvedEq {
+			Ok(Solution {
 				id,
 				value: Ratio(-num, denom),
 			})
@@ -213,52 +213,14 @@ where
 	/// Build an empty system.
 	pub fn new() -> Self {
 		Self {
-			ids: Vec::new(),
-			eqs: Matrix::build_empty([0, 0]).expect("dims are hardcoded"),
+			ids: HashMap::new(),
+			eqs: Vec::new(),
 		}
 	}
 
-	/// Add an equation to this system, including necessary identifiers.
+	/// Add an equation to this system.
 	pub fn push_eq(&mut self, eq: Equation<Id, Sc>) {
-		for id in eq.lhs.iter().filter_map(|x| match x {
-			EqMember::Id(_, i) => Some(i),
-			EqMember::Scalar(_) => None,
-		}) {
-			if !self.ids.contains(id) {
-				self.ids.push(*id);
-			}
-		}
-	}
-
-	/// Add an equation to this system, unless it includes new identifiers.
-	pub fn push_eq_weak(&mut self, eq: Equation<Id, Sc>) -> Option<()> {
-		eq.lhs
-			.iter()
-			.filter_map(|x| match x {
-				EqMember::Id(_, i) => Some(i),
-				EqMember::Scalar(_) => None,
-			})
-			.all(|x| self.ids.contains(x))
-			.then(|| self.push_eq_known_ids(eq))
-	}
-
-	/// Push an equation whose IDs are already known (in the system).
-	fn push_eq_known_ids(&mut self, eq: Equation<Id, Sc>) {
-		let mut _v: Vec<_> = iter::repeat_n(Sc::ADD_IDENTITY, self.ids.len()).collect();
-		for _i in eq.lhs {
-			todo!()
-		}
-		// self.eqs.push_row(&v);
-	}
-
-	/// Get the index of an ID's column, if it's in the system.
-	#[expect(dead_code, reason = "TODO")]
-	fn index_of(&self, id: Id) -> Option<usize> {
-		self.ids
-			.iter()
-			.enumerate()
-			.find(|(_, i)| **i == id)
-			.map(|(i, _)| i)
+		self.eqs.push(eq);
 	}
 }
 
@@ -287,10 +249,7 @@ where
 	{
 		let eqs: Vec<Equation<_, _>> = iter.into_iter().collect();
 
-		let mut sys = Self {
-			ids: Vec::new(),
-			eqs: Matrix::build_empty([0, 0]).expect("dims are hardcoded"),
-		};
+		let mut sys = Self::new();
 
 		for eq in eqs {
 			sys.push_eq(eq);
@@ -315,17 +274,17 @@ mod test {
 	#[test]
 	fn eq_solve() {
 		use super::EqMember::{self, Id, Scalar as Sc};
-		use super::{Equation, Ratio, SolutionErr, SolvedEq};
+		use super::{Equation, Ratio, Solution, SolutionErr};
 
 		let eqs: &[(
 			(Vec<EqMember<_, _>>, _),
-			Result<SolvedEq<_, _>, SolutionErr>,
+			Result<Solution<_, _>, SolutionErr>,
 		)] = &[
 			// VALID EQUATIONS
 			// 1 * x + 0 == 0 ==> x == 0
 			(
 				(vec![Id(1, "x"), Sc(0)], 0),
-				Ok(SolvedEq {
+				Ok(Solution {
 					id:    "x",
 					value: Ratio(0, 1),
 				}),
@@ -333,7 +292,7 @@ mod test {
 			// 2 * x + 0 == 0 ==> x == 0
 			(
 				(vec![Id(2, "x"), Sc(0)], 0),
-				Ok(SolvedEq {
+				Ok(Solution {
 					id:    "x",
 					value: Ratio(0, 1),
 				}),
@@ -341,7 +300,7 @@ mod test {
 			// 1 * x + 2 == 3 ==> x == 1
 			(
 				(vec![Id(1, "x"), Sc(2)], 3),
-				Ok(SolvedEq {
+				Ok(Solution {
 					id:    "x",
 					value: Ratio(1, 1),
 				}),
@@ -349,7 +308,7 @@ mod test {
 			// 2 * x + 0 == 3 ==> x == 3/2
 			(
 				(vec![Id(2, "x"), Sc(0)], 3),
-				Ok(SolvedEq {
+				Ok(Solution {
 					id:    "x",
 					value: Ratio(3, 2),
 				}),
@@ -357,7 +316,7 @@ mod test {
 			// 2 * x + 3 == 10 ==> x == 7/2
 			(
 				(vec![Id(2, "x"), Sc(3)], 10),
-				Ok(SolvedEq {
+				Ok(Solution {
 					id:    "x",
 					value: Ratio(7, 2),
 				}),
@@ -365,7 +324,7 @@ mod test {
 			// 2 * x - 1 == 3 ==> x == 0
 			(
 				(vec![Id(2, "x"), Sc(-1)], 3),
-				Ok(SolvedEq {
+				Ok(Solution {
 					id:    "x",
 					value: Ratio(2, 1),
 				}),
@@ -373,7 +332,7 @@ mod test {
 			// -2 * x + 1 == 7 ==> x == -3
 			(
 				(vec![Id(-2, "x"), Sc(1)], 7),
-				Ok(SolvedEq {
+				Ok(Solution {
 					id:    "x",
 					value: Ratio(-3, 1),
 				}),
@@ -381,7 +340,7 @@ mod test {
 			// -2 * x + 1 == -7 ==> x == 4
 			(
 				(vec![Id(-2, "x"), Sc(1)], -7),
-				Ok(SolvedEq {
+				Ok(Solution {
 					id:    "x",
 					value: Ratio(4, 1),
 				}),
