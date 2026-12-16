@@ -10,7 +10,7 @@ categories = []
 
 [features]
 default = ["std"]
-std = []
+std = ["itertools/use_std"]
 
 [lib]
 name = "cpl"
@@ -106,5 +106,5 @@ unwrap_used                          = { level = "warn", priority = 0 }
 verbose_file_reads                   = { level = "warn", priority = 0 }
 
 [dependencies]
-itertools = { version = "0.15.0", default-features = false }
+itertools = { version = "0.16.0", default-features = false }
 thiserror = "2.0.21"

@@ -6,8 +6,10 @@ extern crate alloc;
 extern crate std;
 
 use crate::math::{Identifier, Ratio, Scalar};
+use crate::matrix::Matrix;
 
 use core::cmp::{Eq, PartialEq};
+use core::iter;
 use core::ops::ControlFlow::{self, Break, Continue};
 
 use alloc::vec::Vec;
@@ -244,7 +246,7 @@ where
 			unreachable!("we skipped zero-coef IDs");
 		}
 
-		Ok((id, self.rhs / sc.into()))
+		Ok((id, self.rhs / sc))
 	}
 
 	/// Substitute IDs by their values.
@@ -288,6 +290,92 @@ where
 			ids: HashMap::new(),
 			sys: Vec::new(),
 		}
+	}
+
+	/// Returns this system's corresponding matrix.
+	///
+	/// The matrix is guaranteed to be of size `[n, n + 1]`, where `n` is the
+	/// degree of the system.
+	///
+	/// The hashmap indicates each variable's column. Each variable is
+	/// guaranteed to have a unique column in `0..n`.
+	///
+	/// ```
+	/// use std::collections::HashMap;
+	///
+	/// use cpl::eq_solver::{LinEq, SysLinEq};
+	/// use cpl::eq_solver::EqMember::{self, Id, Scalar as Sc};
+	/// use cpl::math::Ratio;
+	/// use cpl::matrix::Matrix;
+	///
+	/// let sys: SysLinEq<&str, i32> = SysLinEq::from_iter([
+	///     LinEq {
+	///         lhs: vec![Id(2, "x"), Id(1, "y"), Id(-1, "z")],
+	///         rhs: vec![Sc(8)],
+	///     },
+	///     LinEq {
+	///         lhs: vec![Id(-3, "x"), Id(-1, "y"), Id(2, "z")],
+	///         rhs: vec![Sc(-11)],
+	///     },
+	///     LinEq {
+	///         lhs: vec![Id(-2, "x"), Id(1, "y"), Id(2, "z")],
+	///         rhs: vec![Sc(-3)],
+	///     },
+	/// ]);
+	///
+	/// let (matrix, ids) = sys.to_matrix().unwrap();
+	///
+	/// // verification is more complex and not performed here. however, the
+	/// // matrix is guaranteed to be like the following, with the columns
+	/// // swapped according to `ids`'s ordering.
+	/// let expected_matrix: Matrix<Ratio<i32>, 2> = Matrix::from_components(
+	///     [3, 4],
+	///     &[
+	///     //   x    y    z = ..
+	///          2,   1,  -1,   8,
+	///         -3,  -1,   2, -11,
+	///         -2,   1,   2,  -3,
+	///     ]
+	///     .into_iter()
+	///     .map(Ratio::from)
+	///     .collect::<Vec<_>>(),
+	/// ).unwrap();
+	/// ```
+	#[expect(clippy::type_complexity, reason = "TODO: maybe split it?")]
+	pub fn to_matrix(&self) -> Option<(Matrix<Ratio<Sc>, 2>, HashMap<Id, usize>)> {
+		let sys = match self {
+			Self::Partial { sys, .. } => Some(sys),
+			_ => None,
+		}?;
+
+		let ids: HashMap<Id, usize> = sys
+			.iter()
+			.flat_map(|eq| eq.lhs.keys().copied())
+			.unique()
+			.enumerate()
+			.map(|(i, id)| (id, i))
+			.collect();
+
+		let matrix = Matrix::from_components(
+			[ids.len(), ids.len() + 1],
+			&sys.iter().flat_map(|eq| Self::eq_to_row(eq, &ids)).collect::<Vec<_>>(),
+		)?;
+
+		Some((matrix, ids))
+	}
+
+	/// Convert an equation to a row.
+	#[expect(clippy::iter_over_hash_type, reason = "we account for the unknown order")]
+	fn eq_to_row(eq: &SimpleLinEq<Id, Sc>, ids: &HashMap<Id, usize>) -> Vec<Ratio<Sc>> {
+		let mut buf: Vec<Ratio<Sc>> = iter::repeat_n(Ratio::ADD_IDENTITY, ids.len() + 1).collect();
+		for (id, &sc) in &eq.lhs {
+			if let Some(&i) = ids.get(id) {
+				*buf.get_mut(i).expect("equation variable index out of range for matrix")
+					= Ratio::from(sc);
+			}
+		}
+		*buf.last_mut().expect("matrix row should have a column for rhs") = eq.rhs;
+		buf
 	}
 
 	/// Try to solve this system, at least partially.
