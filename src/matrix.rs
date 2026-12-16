@@ -6,9 +6,11 @@ extern crate alloc;
 
 use crate::math::Scalar;
 
+use core::cmp::Ordering;
 use core::error::Error;
 use core::iter;
 use core::ops::{Index, IndexMut};
+use core::ptr::copy_nonoverlapping;
 use core::str::{FromStr, pattern::Pattern};
 
 use alloc::vec::Vec;
@@ -156,6 +158,63 @@ impl<T> Matrix<T, 2> {
 		self.vec.chunks_mut(self.len[1])
 	}
 
+	/// Swap two rows.
+	pub fn swap_rows(&mut self, x: usize, y: usize) -> Option<()> {
+		if x == y {
+			return None;
+		}
+
+		let x = self.real_index([x, 0])?;
+		let y = self.real_index([y, 0])?;
+
+		let x_ptr = &mut self[x] as *mut T;
+		let y_ptr = &mut self[y] as *mut T;
+
+		let row_len = self.len[1];
+
+		// safety:
+		//
+		// - pointers point to two separate rows (x != y);
+		// - pointers point to valid rows (their indices are checked);
+		// - we move exactly one row len each time.
+		// - the buffer is also allocated for one row len
+		// therefore, pointers are valid and do not overlap.
+		//
+		// additionally, the buffer is dropped without being read, so this
+		// is fine to use on T: !Copy.
+		unsafe {
+			let mut buf = Vec::with_capacity(row_len);
+			let buf_ptr: *mut T = buf.as_mut_ptr();
+			copy_nonoverlapping(x_ptr, buf_ptr, row_len);
+			copy_nonoverlapping(y_ptr, x_ptr, row_len);
+			copy_nonoverlapping(buf_ptr, y_ptr, row_len);
+			drop(buf);
+		}
+
+		Some(())
+	}
+
+	/// Sort rows by a given order.
+	#[expect(clippy::indexing_slicing, reason = "indices are known to be ok")]
+	pub fn sort_rows_by<F>(&mut self, mut ord: F)
+	where
+		F: FnMut(&[T], &[T]) -> Ordering,
+	{
+		let mut rows: Vec<(usize, &[T])> = self.rows().enumerate().collect();
+		rows.sort_by(|(_, l), (_, r)| ord(l, r));
+		let rows: Vec<usize> = rows.into_iter().map(|(i, _)| i).collect();
+		// copy sort from rows to self
+		let mut row = 0;
+		while row < self.len[0] {
+			if rows[row] != row {
+				self.swap_rows(row, rows[row])
+					.expect("swapping rows failed despite checking conditions");
+			} else {
+				row += 1;
+			}
+		}
+	}
+
 	/// Parse from a string where each character represents a cell.
 	///
 	/// ```
@@ -252,9 +311,8 @@ where
 {
 	/// Reduce this matrix to reduced row echelon form using gaussian elimination.
 	pub fn gauss_reduce(&mut self) -> Result<(), ReductionErr> {
-		// 1. sort lines
-		let mut rows: Vec<(usize, &mut [T])> = self.rows_mut().enumerate().collect();
-		rows.sort_by(|(_, l), (_, r)| {
+		// sort lines by leftmost non-zero column (leftmost comes first)
+		self.sort_rows_by(|l, r| {
 			l.iter()
 				.position(|x| *x != T::ADD_IDENTITY)
 				.unwrap_or(usize::MAX)
@@ -264,9 +322,7 @@ where
 						.unwrap_or(usize::MAX)
 					)
 		});
-		// TODO: copy sort from rows to self
 
-		// 2. 
 		todo!()
 	}
 }
