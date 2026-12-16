@@ -154,6 +154,18 @@ impl<T> Matrix<T, 2> {
 		self.vec.chunks_mut(self.len[1])
 	}
 
+	/// Get this matrix's `n`-th row.
+	pub fn nth_row(&self, y: usize) -> Option<&[T]> {
+		let range = self.real_index([y, 0])?..=self.real_index([y, self.len[1] - 1])?;
+		self.vec.get(range)
+	}
+
+	/// Get this matrix's `n`-th row.
+	pub fn nth_row_mut(&mut self, y: usize) -> Option<&mut [T]> {
+		let range = self.real_index([y, 0])?..=self.real_index([y, self.len[1] - 1])?;
+		self.vec.get_mut(range)
+	}
+
 	/// Swap two rows.
 	pub fn swap_rows(&mut self, x: usize, y: usize) -> Option<()> {
 		if x == y {

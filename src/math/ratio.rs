@@ -2,7 +2,8 @@
 
 use crate::math::{Scalar, gcd};
 
-use core::cmp::Ordering;
+use core::cmp::Ordering::{self, *};
+use core::fmt;
 use core::ops::{
 	Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, RemAssign, Sub, SubAssign,
 };
@@ -13,7 +14,7 @@ use core::ops::{
 
 /// A rational scalar.
 #[expect(clippy::exhaustive_structs, reason = "this struct is exhaustive")]
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct Ratio<Sc>(pub Sc, pub Sc)
 where
 	Sc: Scalar;
@@ -26,6 +27,11 @@ impl<Sc> Ratio<Sc>
 where
 	Sc: Scalar,
 {
+	/// Get this ratio's multiplicative inverse (`1 / x`).
+	pub fn mul_inv(self) -> Self {
+		Self(self.1, self.0)
+	}
+
 	/// Simplify this fraction.
 	///
 	/// ```
@@ -46,8 +52,6 @@ where
 	///
 	/// `pos / pos`, or `neg / pos`.
 	pub fn normalize_sign(self) -> Self {
-		use core::cmp::Ordering::*;
-
 		match (self.0.cmp_add_identity(), self.1.cmp_add_identity()) {
 			// invalid
 			(_, Equal) => self,
@@ -108,6 +112,24 @@ where
 {
 	fn from(x: Sc) -> Self {
 		Self(x, Sc::MUL_IDENTITY)
+	}
+}
+
+impl<Sc> fmt::Debug for Ratio<Sc>
+where
+	Sc: Scalar + fmt::Debug,
+{
+	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+		write!(f, "Ratio({:?}/{:?})", self.0, self.1)
+	}
+}
+
+impl<Sc> fmt::Display for Ratio<Sc>
+where
+	Sc: Scalar + fmt::Display,
+{
+	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+		write!(f, "{}/{}", self.0, self.1)
 	}
 }
 
