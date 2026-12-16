@@ -2,11 +2,9 @@
 
 #![cfg(feature = "std")]
 
-mod aug_matrix;
-
-pub use aug_matrix::AugmentedMatrix2;
-
 extern crate alloc;
+
+use crate::math::Scalar;
 
 use core::error::Error;
 use core::iter;
@@ -61,6 +59,11 @@ where
 		got:      usize,
 	},
 }
+
+/// Error while reducing a matrix using Gaussian elimination.
+#[derive(Clone, Debug, Error)]
+#[non_exhaustive]
+pub enum ReductionErr {}
 
 ////////////////////////////////////////
 // type implementations
@@ -146,6 +149,11 @@ impl<T> Matrix<T, 2> {
 	/// This matrix's item, grouped by first dim.
 	pub fn rows(&self) -> impl Iterator<Item = &[T]> {
 		self.vec.chunks(self.len[1])
+	}
+
+	/// Get this matrix's rows mutably.
+	pub fn rows_mut(&mut self) -> impl Iterator<Item = &mut [T]> {
+		self.vec.chunks_mut(self.len[1])
 	}
 
 	/// Parse from a string where each character represents a cell.
@@ -235,6 +243,31 @@ impl<T> Matrix<T, 2> {
 			offsets: Self::offsets_from_len([y, x]),
 			vec:     lines.into_iter().flatten().collect(),
 		})
+	}
+}
+
+impl<T> Matrix<T, 2>
+where
+	T: Scalar,
+{
+	/// Reduce this matrix to reduced row echelon form using gaussian elimination.
+	pub fn gauss_reduce(&mut self) -> Result<(), ReductionErr> {
+		// 1. sort lines
+		let mut rows: Vec<(usize, &mut [T])> = self.rows_mut().enumerate().collect();
+		rows.sort_by(|(_, l), (_, r)| {
+			l.iter()
+				.position(|x| *x != T::ADD_IDENTITY)
+				.unwrap_or(usize::MAX)
+				.cmp(
+					&r.iter()
+						.position(|x| *x != T::ADD_IDENTITY)
+						.unwrap_or(usize::MAX)
+					)
+		});
+		// TODO: copy sort from rows to self
+
+		// 2. 
+		todo!()
 	}
 }
 
