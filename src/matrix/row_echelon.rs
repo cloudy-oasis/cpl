@@ -11,14 +11,17 @@ use thiserror::Error;
 // type definitions
 ////////////////////////////////////////
 
-/// A matrix in reduced row echelon form (newtype).
+/// A matrix in reduced row echelon form, including the augmented column.
 ///
 /// The following invariants are upheld:
 ///
-/// - This matrix has len `[n, n + 1]`;
-/// - Each row has up to two non-zero (non-[`Scalar::ADD_IDENTITY`]) cells:
+/// - This matrix has len `[n, n + 1]` (the augmented column is included);
+/// - Each row has two maybe-non-zero (non-[`Scalar::ADD_IDENTITY`]) cells:
 ///   the last cell, and its "echelon cell", which is always 1
-///   ([`Scalar::MUL_IDENTITY`]).
+///   ([`Scalar::MUL_IDENTITY`]), if it has one;
+/// - The "echelon cells" of rows are always further right than those of
+///   previous rows;
+/// - Rows without "echelon cells" are always at the bottom.
 #[derive(Clone, Debug)]
 pub struct RowEchelon<Sc>(Matrix<Ratio<Sc>, 2>)
 where
