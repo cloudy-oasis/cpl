@@ -1,6 +1,6 @@
 //! See the [`Ratio`] type.
 
-use crate::math::{gcd, Scalar};
+use crate::math::{Scalar, gcd};
 
 use core::cmp::Ordering;
 use core::ops::{
@@ -61,10 +61,7 @@ where
 	/// Convert fractions to the same denominator.
 	pub fn as_same_denom(self, rhs: Self) -> (Self, Self) {
 		let denom = self.1 * rhs.1;
-		(
-			Self(self.0 * rhs.1, denom),
-			Self(rhs.0 * self.1, denom),
-		)
+		(Self(self.0 * rhs.1, denom), Self(rhs.0 * self.1, denom))
 	}
 
 	/// Convert to an integer scalar, if possible.

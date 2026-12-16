@@ -1,5 +1,7 @@
 //! Generic mathematical constructs.
 
+pub mod equation;
+
 mod ratio;
 
 pub use ratio::Ratio;

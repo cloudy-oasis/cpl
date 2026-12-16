@@ -1,10 +1,12 @@
-//! `n`-dimensional matrices, backed by [`Vec`]s.
+//! `n`-dimension matrices backed by only one [`Vec`].
 
 #![cfg(feature = "std")]
 
-extern crate alloc;
+mod row_echelon;
 
-use crate::math::Scalar;
+pub use row_echelon::{ReductionErr, RowEchelon};
+
+extern crate alloc;
 
 use core::cmp::Ordering;
 use core::error::Error;
@@ -22,7 +24,10 @@ use thiserror::Error;
 // type definitions
 ////////////////////////////////////////
 
-/// An `n`-dimension matrix, backed by a [`Vec`].
+/// An `n`-dimension matrix backed by only one [`Vec`].
+///
+/// Some methods are only implemented for `Matrix<_, 2>`. This is likely to
+/// change in the future.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Matrix<T, const N: usize> {
 	/// The dimensions of the matrix.
@@ -62,11 +67,6 @@ where
 	},
 }
 
-/// Error while reducing a matrix using Gaussian elimination.
-#[derive(Clone, Debug, Error)]
-#[non_exhaustive]
-pub enum ReductionErr {}
-
 ////////////////////////////////////////
 // type implementations
 ////////////////////////////////////////
@@ -84,6 +84,30 @@ impl<T, const N: usize> Matrix<T, N> {
 	/// Get this matrix's dimensions.
 	pub fn len(&self) -> [usize; N] {
 		self.len
+	}
+
+	/// Build a matrix from its contents.
+	pub fn from_components(dims: [usize; N], cells: &[T]) -> Option<Self>
+	where
+		T: Clone,
+	{
+		(dims.iter().product::<usize>() == cells.len()).then(|| Self {
+			len:     dims,
+			offsets: Self::offsets_from_len(dims),
+			vec:     cells.to_vec(),
+		})
+	}
+
+	/// Build a matrix of `T::default()`.
+	pub fn build_default(dims: [usize; N]) -> Self
+	where
+		T: Clone + Default,
+	{
+		Self {
+			len:     dims,
+			offsets: Self::offsets_from_len(dims),
+			vec:     iter::repeat_n(T::default(), dims.iter().product()).collect(),
+		}
 	}
 
 	/// Calculate this matrix's offsets from its length.
@@ -116,34 +140,6 @@ impl<T, const N: usize> Matrix<T, N> {
 			.zip(index)
 			.map(|((offset, dim), index)| (dim > index).then_some(offset * index))
 			.sum()
-	}
-}
-
-impl<T, const N: usize> Matrix<T, N>
-where
-	T: Clone,
-{
-	/// Build a matrix from its contents.
-	pub fn from_components(dims: [usize; N], cells: &[T]) -> Option<Self> {
-		(dims.iter().product::<usize>() == cells.len()).then(|| Self {
-			len:     dims,
-			offsets: Self::offsets_from_len(dims),
-			vec:     cells.to_vec(),
-		})
-	}
-}
-
-impl<T, const N: usize> Matrix<T, N>
-where
-	T: Clone + Default,
-{
-	/// Build a matrix of `T::default()`.
-	pub fn build_default(dims: [usize; N]) -> Self {
-		Self {
-			len:     dims,
-			offsets: Self::offsets_from_len(dims),
-			vec:     iter::repeat_n(T::default(), dims.iter().product()).collect(),
-		}
 	}
 }
 
@@ -215,34 +211,81 @@ impl<T> Matrix<T, 2> {
 		}
 	}
 
-	/// Parse from a string where each character represents a cell.
+	/// Parse a matrix from lines and a way to split them.
 	///
 	/// ```
 	/// use cpl::matrix::Matrix;
 	///
-	/// # use thiserror::Error;
+	/// let s = "0 1 2\n3 4 5\n6 7 8\n";
+	/// let parsed = Matrix::<i32, 2>::parse_from_split(s, ' ').unwrap();
+	/// let from_array = Matrix::from_components(
+	///         [3, 3],
+	///         &[
+	///             0, 1, 2,
+	///             3, 4, 5,
+	///             6, 7, 8,
+	///         ],
+	///     )
+	///     .unwrap();
 	///
-	/// #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-	/// enum Cell {
-	///     Empty,
-	///     Filled,
-	/// }
+	/// assert_eq!(parsed, from_array)
+	/// ```
+	pub fn parse_from_split<P>(s: &str, pat: P) -> Result<Self, ParseErr<T::Err>>
+	where
+		T: FromStr,
+		<T as FromStr>::Err: Error,
+		// not perfect, but as of today all Pattern types are also Copy
+		P: Pattern + Copy,
+	{
+		let lines = s
+			.lines()
+			.enumerate()
+			.map(|(y, line)| {
+				line.split(pat)
+					.enumerate()
+					.map(|(x, s)| {
+						s.parse::<T>().map_err(|e| ParseErr::CellErr {
+							coords: [y, x],
+							err:    e,
+						})
+					})
+					.collect::<Result<Vec<T>, ParseErr<T::Err>>>()
+			})
+			.collect::<Result<Vec<Vec<T>>, ParseErr<T::Err>>>()?;
+
+		let y = lines.len();
+		if y == 0 {
+			return Ok(Self {
+				len:     [0, 0],
+				offsets: [0, 0],
+				vec:     Vec::new(),
+			});
+		}
+		let x = lines
+			.iter()
+			.map(|l| l.len())
+			.all_equal_value()
+			.map_err(|e| {
+				let [expected, got] = e.0.expect("already returned if there are no values");
+				ParseErr::MismatchedRowLens { expected, got }
+			})?;
+
+		Ok(Self {
+			len:     [y, x],
+			offsets: Self::offsets_from_len([y, x]),
+			vec:     lines.into_iter().flatten().collect(),
+		})
+	}
+
+	/// Parse from a string where each character represents a cell.
 	///
-	/// use Cell::{Empty, Filled};
+	/// ```
+	/// #![feature(never_type)]
 	///
-	/// # #[derive(Error)]
-	/// #[derive(Clone, Copy, Debug)]
-	/// # #[error("error while parsing cell")]
-	/// struct CellParseErr;
+	/// use cpl::matrix::Matrix;
 	///
-	/// // impl Error for CellParseErr...
-	///
-	/// fn parse(c: char) -> Result<Cell, CellParseErr> {
-	///     match c {
-	///         '.' => Ok(Empty),
-	///         '#' => Ok(Filled),
-	///         _ => Err(CellParseErr),
-	///     }
+	/// fn parse(c: char) -> Result<char, !> {
+	///     Ok(c)
 	/// }
 	///
 	/// let s = ".#.\n#.#\n.#.\n";
@@ -250,9 +293,9 @@ impl<T> Matrix<T, 2> {
 	/// let from_array = Matrix::from_components(
 	///         [3, 3],
 	///         &[
-	///             Empty,  Filled, Empty,
-	///             Filled, Empty,  Filled,
-	///             Empty,  Filled, Empty,
+	///             '.', '#', '.',
+	///             '#', '.', '#',
+	///             '.', '#', '.',
 	///         ],
 	///     )
 	///     .unwrap();
@@ -279,98 +322,6 @@ impl<T> Matrix<T, 2> {
 					.collect::<Result<Vec<T>, ParseErr<E>>>()
 			})
 			.collect::<Result<Vec<Vec<T>>, ParseErr<E>>>()?;
-
-		let y = lines.len();
-		if y == 0 {
-			return Ok(Self {
-				len:     [0, 0],
-				offsets: [0, 0],
-				vec:     Vec::new(),
-			});
-		}
-		let x = lines
-			.iter()
-			.map(|l| l.len())
-			.all_equal_value()
-			.map_err(|e| {
-				let [expected, got] = e.0.expect("already returned if there are no values");
-				ParseErr::MismatchedRowLens { expected, got }
-			})?;
-
-		Ok(Self {
-			len:     [y, x],
-			offsets: Self::offsets_from_len([y, x]),
-			vec:     lines.into_iter().flatten().collect(),
-		})
-	}
-}
-
-impl<T> Matrix<T, 2>
-where
-	T: Scalar,
-{
-	/// Reduce this matrix to reduced row echelon form using gaussian elimination.
-	pub fn gauss_reduce(&mut self) -> Result<(), ReductionErr> {
-		// sort lines by leftmost non-zero column (leftmost comes first)
-		self.sort_rows_by(|l, r| {
-			l.iter()
-				.position(|x| *x != T::ADD_IDENTITY)
-				.unwrap_or(usize::MAX)
-				.cmp(
-					&r.iter()
-						.position(|x| *x != T::ADD_IDENTITY)
-						.unwrap_or(usize::MAX)
-					)
-		});
-
-		todo!()
-	}
-}
-
-impl<T> Matrix<T, 2>
-where
-	T: FromStr,
-	<T as FromStr>::Err: Error,
-{
-	/// Parse a matrix from lines and a way to split them.
-	///
-	/// ```
-	/// use cpl::matrix::Matrix;
-	///
-	/// let s = "0 1 2\n3 4 5\n6 7 8\n";
-	/// let parsed = Matrix::<i32, 2>::parse_from_split(s, ' ').unwrap();
-	/// let from_array = Matrix::from_components(
-	///         [3, 3],
-	///         &[
-	///             0, 1, 2,
-	///             3, 4, 5,
-	///             6, 7, 8,
-	///         ],
-	///     )
-	///     .unwrap();
-	///
-	/// assert_eq!(parsed, from_array)
-	/// ```
-	pub fn parse_from_split<P>(s: &str, pat: P) -> Result<Self, ParseErr<T::Err>>
-	where
-		// not perfect, but as of today all Pattern types are also Copy
-		P: Pattern + Copy,
-	{
-		let lines = s
-			.lines()
-			.enumerate()
-			.map(|(y, line)| {
-				line.split(pat)
-					.enumerate()
-					.map(|(x, s)| {
-						s.parse::<T>().map_err(|e| ParseErr::CellErr {
-							coords: [y, x],
-							err:    e,
-						})
-					})
-					.collect::<Result<Vec<T>, ParseErr<T::Err>>>()
-			})
-			.collect::<Result<Vec<Vec<T>>, ParseErr<T::Err>>>()?;
 
 		let y = lines.len();
 		if y == 0 {
