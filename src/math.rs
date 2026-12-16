@@ -47,7 +47,13 @@ pub trait Scalar:
 	///
 	/// Again, not part of the math. definition, but needed for some stuff
 	/// and reasonable to expect.
-	fn abs(self) -> Self;
+	fn abs(self) -> Self {
+		if self.cmp_add_identity() == Ordering::Less {
+			-self
+		} else {
+			self
+		}
+	}
 }
 
 /// An identifier for a variable (such as in an equation).
@@ -91,68 +97,25 @@ where
 // trait implementations
 ////////////////////////////////////////
 
-impl Scalar for i8 {
-	const ADD_IDENTITY: i8 = 0;
-	const MUL_IDENTITY: i8 = 1;
-	fn cmp_add_identity(self) -> Ordering {
-		self.cmp(&0)
-	}
-	fn abs(self) -> Self {
-		self.abs()
-	}
+/// Implement Scalar for a built-in signed integer type.
+macro_rules! impl_scalar_for {
+	($t:ty) => {
+		impl Scalar for $t {
+			const ADD_IDENTITY: $t = 0;
+			const MUL_IDENTITY: $t = 1;
+			fn cmp_add_identity(self) -> Ordering {
+				self.cmp(&Self::ADD_IDENTITY)
+			}
+			fn abs(self) -> Self {
+				self.abs()
+			}
+		}
+	};
 }
 
-impl Scalar for i16 {
-	const ADD_IDENTITY: i16 = 0;
-	const MUL_IDENTITY: i16 = 1;
-	fn cmp_add_identity(self) -> Ordering {
-		self.cmp(&0)
-	}
-	fn abs(self) -> Self {
-		self.abs()
-	}
-}
-
-impl Scalar for i32 {
-	const ADD_IDENTITY: i32 = 0;
-	const MUL_IDENTITY: i32 = 1;
-	fn cmp_add_identity(self) -> Ordering {
-		self.cmp(&0)
-	}
-	fn abs(self) -> Self {
-		self.abs()
-	}
-}
-
-impl Scalar for i64 {
-	const ADD_IDENTITY: i64 = 0;
-	const MUL_IDENTITY: i64 = 1;
-	fn cmp_add_identity(self) -> Ordering {
-		self.cmp(&0)
-	}
-	fn abs(self) -> Self {
-		self.abs()
-	}
-}
-
-impl Scalar for i128 {
-	const ADD_IDENTITY: i128 = 0;
-	const MUL_IDENTITY: i128 = 1;
-	fn cmp_add_identity(self) -> Ordering {
-		self.cmp(&0)
-	}
-	fn abs(self) -> Self {
-		self.abs()
-	}
-}
-
-impl Scalar for isize {
-	const ADD_IDENTITY: isize = 0;
-	const MUL_IDENTITY: isize = 1;
-	fn cmp_add_identity(self) -> Ordering {
-		self.cmp(&0)
-	}
-	fn abs(self) -> Self {
-		self.abs()
-	}
-}
+impl_scalar_for!(i8);
+impl_scalar_for!(i16);
+impl_scalar_for!(i32);
+impl_scalar_for!(i64);
+impl_scalar_for!(i128);
+impl_scalar_for!(isize);
