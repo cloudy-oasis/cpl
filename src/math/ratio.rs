@@ -12,7 +12,80 @@ use core::ops::{
 // type definitions
 ////////////////////////////////////////
 
-/// A rational scalar.
+/// An exact rational scalar.
+///
+/// It is represented as `Ratio(numerator, denominator)`. You can create one
+/// in multiple ways:
+///
+/// 1. With a literal: `Ratio(2, 1)`;
+/// 2. From a numerator, if it is an integer: `Ratio::from(2)`, or `2.into()`
+///    when type inference allows.
+///
+/// To create a ratio from a division, using a literal is the preferred
+/// method. `Ratio(1, 3)` is clearer than a hypothetical
+/// `Ratio::from_div(1, 3)` would be, and `1 / 3` does not work since it would
+/// need a second possible output type for `impl Div<Scalar> for Scalar`.
+///
+/// Arithmetic
+/// ----------
+///
+/// Arithmetic is implemented between two ratios, and between a ratio and a
+/// scalar. Comparison is properly implemented, so you don't need to worry
+/// about simplifying ratios before comparing them.
+///
+/// Division of ratios is exact, and as a consequence remainder methods will
+/// always return zero.
+///
+/// Some convenience methods are available, like [`Self::mul_inv()`].
+///
+/// Representation
+/// --------------
+///
+/// Simplification and normalization is handled automatically only when
+/// needed, so you don't need to manually do it. However, simplification is
+/// not done pre-emptively, to avoid performance issues. This means you might
+/// wish to do it yourself when handling large numbers of operations:
+///
+/// ```
+/// # use cpl::math::Ratio;
+/// let ratio = Ratio(3, 9);
+/// let simplified = Ratio(1, 3);
+///
+/// // simplification isn't needed for comparison...
+/// assert_eq!(ratio, simplified);
+/// // ...but you can do it manually
+/// assert!(matches!(ratio.simplify(), Ratio(1, 3)));
+/// ```
+///
+/// ### Division by zero
+///
+/// Zero-valued denominators are not prevented by this type for performance
+/// reasons. Results of arithmetic on such ratios are unspecified. However,
+/// they are guaranteed not to cause divisions by zero on the underlying
+/// scalar type.
+///
+/// Conversion
+/// ----------
+///
+/// Ratios implement [`Scalar`], so you can have recursive ratios. If
+/// necessary, you can flatten them using [`Self::flatten()`]:
+///
+/// ```
+/// # use cpl::math::Ratio;
+/// let ratio = Ratio(Ratio(1, 2), Ratio(4, 1)).flatten();
+/// assert_eq!(ratio, Ratio(1, 8));
+/// ```
+///
+/// Ratios can be converted back to an integer using [`Self::as_int()`]:
+///
+/// ```
+/// # use cpl::math::Ratio;
+/// let ratio = Ratio(6, 2);
+/// assert_eq!(ratio.as_int(), Some(3));
+///
+/// let ratio = Ratio(3, 2);
+/// assert_eq!(ratio.as_int(), None);
+/// ```
 #[expect(clippy::exhaustive_structs, reason = "this struct is exhaustive")]
 #[derive(Clone, Copy)]
 pub struct Ratio<Sc>(pub Sc, pub Sc)
@@ -28,7 +101,7 @@ where
 	Sc: Scalar,
 {
 	/// Get this ratio's multiplicative inverse (`1 / x`).
-	pub fn mul_inv(self) -> Self {
+	pub const fn mul_inv(self) -> Self {
 		Self(self.1, self.0)
 	}
 
@@ -45,6 +118,8 @@ where
 	pub fn simplify(self) -> Self {
 		let normed = self.normalize_sign();
 		let gcd = gcd(normed.0, normed.1);
+		// prevent divisions by zero
+		let gcd = if gcd != Sc::ADD_IDENTITY { gcd } else { Sc::MUL_IDENTITY };
 		Self(normed.0 / gcd, normed.1 / gcd)
 	}
 
@@ -339,15 +414,41 @@ where
 // impl Ord
 ////////////////////////////////////////
 
+impl<Sc> Ord for Ratio<Sc>
+where
+	Sc: Scalar + Ord,
+{
+	fn cmp(&self, other: &Self) -> Ordering {
+		let (Ratio(l_n, l_d), Ratio(r_n, _)) = self.as_same_denom(*other);
+		match l_d.cmp_add_identity() {
+			Less => r_n.cmp(&l_n),
+			// invalid ratio
+			Equal => Equal,
+			Greater => l_n.cmp(&r_n),
+		}
+	}
+}
+
+impl<Sc> PartialOrd for Ratio<Sc>
+where
+	Sc: Scalar + Ord,
+{
+	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+		Some(self.cmp(other))
+	}
+}
+
+impl<Sc> Eq for Ratio<Sc>
+where
+	Sc: Scalar,
+{}
+
 impl<Sc> PartialEq for Ratio<Sc>
 where
 	Sc: Scalar,
 {
 	fn eq(&self, other: &Self) -> bool {
-		let Ratio(s_n, s_d) = self.simplify();
-		let Ratio(o_n, o_d) = other.simplify();
-		s_n == o_n && s_d == o_d
+		let (Ratio(l_n, _), Ratio(r_n, _)) = self.as_same_denom(*other);
+		l_n == r_n
 	}
 }
-
-impl<Sc> Eq for Ratio<Sc> where Sc: Scalar {}
