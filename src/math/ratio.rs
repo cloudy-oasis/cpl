@@ -119,7 +119,11 @@ where
 		let normed = self.normalize_sign();
 		let gcd = gcd(normed.0, normed.1);
 		// prevent divisions by zero
-		let gcd = if gcd != Sc::ADD_IDENTITY { gcd } else { Sc::MUL_IDENTITY };
+		let gcd = if gcd != Sc::ADD_IDENTITY {
+			gcd
+		} else {
+			Sc::MUL_IDENTITY
+		};
 		Self(normed.0 / gcd, normed.1 / gcd)
 	}
 
@@ -438,10 +442,7 @@ where
 	}
 }
 
-impl<Sc> Eq for Ratio<Sc>
-where
-	Sc: Scalar,
-{}
+impl<Sc> Eq for Ratio<Sc> where Sc: Scalar {}
 
 impl<Sc> PartialEq for Ratio<Sc>
 where

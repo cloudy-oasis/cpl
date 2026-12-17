@@ -7,6 +7,7 @@ mod ratio;
 pub use ratio::Ratio;
 
 use core::cmp::Ordering;
+use core::fmt::Debug;
 use core::hash::Hash;
 use core::ops::{
 	Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, RemAssign, Sub, SubAssign,
@@ -31,6 +32,7 @@ pub trait Scalar:
 	+ RemAssign<Self>
 	+ Neg<Output = Self>
 	+ Eq
+	+ Debug
 {
 	/// A neutral scalar by addition (e.g., `0`).
 	const ADD_IDENTITY: Self;
@@ -61,13 +63,13 @@ pub trait Scalar:
 /// An identifier for a variable (such as in an equation).
 ///
 /// This can be implemented for your own types, and is implemented by [`&str`].
-pub trait Identifier: Copy + Clone + Eq + PartialEq + Hash {}
+pub trait Identifier: Copy + Clone + Eq + PartialEq + Hash + Debug {}
 
 ////////////////////////////////////////
 // blanket implementations
 ////////////////////////////////////////
 
-impl<T> Identifier for T where T: Copy + Clone + Eq + PartialEq + Hash {}
+impl<T> Identifier for T where T: Copy + Clone + Eq + PartialEq + Hash + Debug {}
 
 ////////////////////////////////////////
 // functions

@@ -24,25 +24,13 @@ use itertools::Itertools as _;
 ///
 /// You can build one from an iterator of equations.
 #[derive(Clone, Debug)]
-#[expect(clippy::exhaustive_enums, reason = "this enum is exhaustive")]
-pub enum SysLinEq<Id, Sc>
+pub struct SysLinEq<Id, Sc>
 where
 	Id: Identifier,
 	Sc: Scalar,
 {
-	/// This system is partially solved.
-	Partial {
-		/// IDs known so far.
-		ids: HashMap<Id, Ratio<Sc>>,
-		/// Remaining system.
-		sys: Vec<SimpleLinEq<Id, Sc>>,
-	},
-
-	/// This system is solved.
-	Complete(SysLinSolution<Id, Sc>),
-
-	/// Error while solving this system.
-	Err(SolutionErr<Id, Sc>),
+	/// Remaining system.
+	sys: Vec<SimpleLinEq<Id, Sc>>
 }
 
 /// A solution to a system of linear equations.
@@ -63,8 +51,7 @@ where
 {
 	/// Build an empty system.
 	pub fn new() -> Self {
-		Self::Partial {
-			ids: HashMap::new(),
+		Self {
 			sys: Vec::new(),
 		}
 	}
@@ -119,13 +106,10 @@ where
 	/// ).unwrap();
 	/// ```
 	#[expect(clippy::type_complexity, reason = "TODO: maybe split it?")]
-	pub fn to_matrix(&self) -> Option<(Matrix<Ratio<Sc>, 2>, HashMap<Id, usize>)> {
-		let sys = match self {
-			Self::Partial { sys, .. } => Some(sys),
-			_ => None,
-		}?;
-
-		let ids: HashMap<Id, usize> = sys
+	pub fn to_matrix(
+		&self,
+	) -> Result<(Matrix<Ratio<Sc>, 2>, HashMap<Id, usize>), SolutionErr<Id, Sc>> {
+		let ids: HashMap<Id, usize> = self.sys
 			.iter()
 			.flat_map(|eq| eq.lhs.keys().copied())
 			.unique()
@@ -133,14 +117,22 @@ where
 			.map(|(i, id)| (id, i))
 			.collect();
 
+		if ids.len() > self.sys.len() {
+			return Err(SolutionErr::TooManyVariables {
+				expected: self.sys.len(),
+				actual:   ids.len(),
+			});
+		}
+
 		let matrix = Matrix::from_components(
 			[ids.len(), ids.len() + 1],
-			&sys.iter()
+			&self.sys.iter()
 				.flat_map(|eq| Self::eq_to_row(eq, &ids))
 				.collect::<Vec<_>>(),
-		)?;
+		)
+		.expect("converting equations to rows should give a correct matrix len");
 
-		Some((matrix, ids))
+		Ok((matrix, ids))
 	}
 
 	/// Convert an equation to a row.
@@ -163,28 +155,22 @@ where
 
 	/// Try to solve this system.
 	pub fn solve(self) -> Result<SysLinSolution<Id, Sc>, SolutionErr<Id, Sc>> {
-		match self {
-			Self::Complete(s) => Ok(s.clone()),
-			Self::Err(e) => Err(e),
-			Self::Partial { .. } => {
-				let (matrix, ids) = self.to_matrix().expect("TODO");
-				#[expect(clippy::unwrap_in_result, reason = "this is a logic error")]
-				let echelon = RowEchelon::build_gauss_reduce(matrix)
-					.expect("equation matrix should have correct size");
-				let solution_map: HashMap<Id, Ratio<Sc>> = ids
-					.into_iter()
-					.map(|(id, col)| {
-						(
-							id,
-							echelon
-								.value_for_col(col)
-								.expect("no value for solved variable"),
-						)
-					})
-					.collect();
-				Ok(SysLinSolution(solution_map))
-			},
-		}
+		let (matrix, ids) = self.to_matrix()?;
+		#[expect(clippy::unwrap_in_result, reason = "this is a logic error")]
+		let echelon = RowEchelon::build_gauss_reduce(matrix)
+			.expect("equation matrix should have correct size");
+		let solution_map: HashMap<Id, Ratio<Sc>> = ids
+			.into_iter()
+			.map(|(id, col)| {
+				(
+					id,
+					echelon
+						.value_for_col(col)
+						.expect("no value for solved variable"),
+				)
+			})
+			.collect();
+		Ok(SysLinSolution(solution_map))
 	}
 }
 
@@ -222,8 +208,7 @@ where
 	where
 		I: IntoIterator<Item = LinEq<Id, Sc>>,
 	{
-		Self::Partial {
-			ids: HashMap::new(),
+		Self {
 			sys: iter.into_iter().map(|eq| eq.simplify()).collect(),
 		}
 	}
