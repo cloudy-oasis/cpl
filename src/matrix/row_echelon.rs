@@ -4,7 +4,6 @@ use crate::math::{Ratio, Scalar};
 use crate::matrix::Matrix;
 
 use core::cmp::Ordering;
-use core::fmt::Debug;
 use core::ops::Deref;
 
 use thiserror::Error;
@@ -44,14 +43,14 @@ pub enum ReductionErr {
 
 impl<Sc> RowEchelon<Sc>
 where
-	Sc: Scalar + Debug,
+	Sc: Scalar,
 {
 	/// Build the reduced row echelon form of this matrix using gaussian elimination.
 	///
 	/// This uses a two-step process:
 	///
 	/// - First, convert the matrix to a triangular matrix, top-down;
-	/// - Then, convert it to reduced row echelon form, bottom-up.
+	/// + Then, convert it to reduced row echelon form, bottom-up.
 	///
 	/// Ratios are simplified before each step and at the end of the reduction
 	/// to avoid large coefficients.
@@ -142,6 +141,19 @@ where
 		}
 
 		Ok(Self(matrix))
+	}
+
+	/// Get the value for a specific column.
+	///
+	/// I.E., "get a variable's rhs".
+	pub fn value_for_col(&self, x: usize) -> Option<Ratio<Sc>> {
+		self.0
+			.rows()
+			.find(|row| row.get(x).is_some_and(|x| *x != Ratio::ADD_IDENTITY))
+			.map(|row| {
+				*row.last()
+					.expect("row is at least 1 because of row echelon shape")
+			})
 	}
 
 	/// Consume this to get the inner matrix.

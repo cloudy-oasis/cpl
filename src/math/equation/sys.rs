@@ -6,10 +6,9 @@ extern crate std;
 use crate::math::equation::SolutionErr;
 use crate::math::equation::linear::{LinEq, SimpleLinEq};
 use crate::math::{Identifier, Ratio, Scalar};
-use crate::matrix::Matrix;
+use crate::matrix::{Matrix, RowEchelon};
 
 use core::iter;
-use core::ops::ControlFlow::{self, Break, Continue};
 
 use alloc::vec::Vec;
 
@@ -162,86 +161,29 @@ where
 		buf
 	}
 
-	/// Try to solve this system, at least partially.
-	///
-	/// Returns `Ok(solution)` if the system could be *fully* solved; if it
-	/// couldn't, then it returns a partially solved system or an error.
-	///
-	/// I know it's a bit ugly.
-	pub fn solve(mut self) -> Result<SysLinSolution<Id, Sc>, SolutionErr<Id, Sc>> {
+	/// Try to solve this system.
+	pub fn solve(self) -> Result<SysLinSolution<Id, Sc>, SolutionErr<Id, Sc>> {
 		match self {
 			Self::Complete(s) => Ok(s.clone()),
 			Self::Err(e) => Err(e),
 			Self::Partial { .. } => {
-				let res: Result<SysLinSolution<Id, Sc>, Self> = loop {
-					match self.step_solve() {
-						Ok(Continue(())) => continue,
-						Ok(Break(())) => break Err(self),
-						Err(e) => break Err(Self::Err(e)),
-					}
-				};
-				match res {
-					Ok(s) => Ok(s),
-					Err(Self::Err(e)) => Err(e),
-					Err(sys) => sys.gauss_reduce(),
-				}
+				let (matrix, ids) = self.to_matrix().expect("TODO");
+				#[expect(clippy::unwrap_in_result, reason = "this is a logic error")]
+				let echelon = RowEchelon::build_gauss_reduce(matrix)
+					.expect("equation matrix should have correct size");
+				let solution_map: HashMap<Id, Ratio<Sc>> = ids
+					.into_iter()
+					.map(|(id, col)| {
+						(
+							id,
+							echelon
+								.value_for_col(col)
+								.expect("no value for solved variable"),
+						)
+					})
+					.collect();
+				Ok(SysLinSolution(solution_map))
 			},
-		}
-	}
-
-	/// Solve this system using gaussian elimination.
-	fn gauss_reduce(self) -> Result<SysLinSolution<Id, Sc>, SolutionErr<Id, Sc>> {
-		todo!()
-	}
-
-	/// Try to make some progress in solving this system.
-	///
-	/// Returns `Ok(Continue)` if progress was made, `Ok(Break)` if not
-	/// (including if this is an invalid variant), or `Err` if an error
-	/// occured while solving.
-	fn step_solve(&mut self) -> Result<ControlFlow<()>, SolutionErr<Id, Sc>> {
-		match self {
-			Self::Partial { ids, sys } => {
-				let substitute_progress = sys.iter_mut().any(|eq| eq.substitute_ids(ids).is_some());
-
-				let (new_ids, rem_eqs) = sys.iter().try_fold(
-					(HashMap::new(), Vec::new()),
-					|(mut new_ids, mut rem_eqs), eq| {
-						match eq.clone().solve() {
-							Ok((id, ratio)) => {
-								// if this conflicts with a previously solved value
-								if let Some(prev_ratio) =
-									new_ids.insert(id, ratio).filter(|x| *x != ratio)
-								{
-									Err(SolutionErr::ValueConflict {
-										id,
-										values: (prev_ratio, ratio),
-									})
-								} else {
-									Ok((new_ids, rem_eqs))
-								}
-							},
-							Err(SolutionErr::TooManyVariables { .. }) => {
-								rem_eqs.push(eq.clone());
-								Ok((new_ids, rem_eqs))
-							},
-							Err(e) => Err(e),
-						}
-					},
-				)?;
-
-				let progress = substitute_progress || (ids.len() != new_ids.len());
-
-				*ids = new_ids;
-				*sys = rem_eqs;
-
-				if progress {
-					Ok(Continue(()))
-				} else {
-					Ok(Break(()))
-				}
-			},
-			_ => Ok(Break(())),
 		}
 	}
 }
