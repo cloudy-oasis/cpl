@@ -228,3 +228,48 @@ where
 		}
 	}
 }
+
+////////////////////////////////////////
+// tests
+////////////////////////////////////////
+
+#[cfg(test)]
+mod test {
+	extern crate std;
+
+	use crate::math::Ratio;
+	use crate::math::equation::EqMember::{Id, Scalar as Sc};
+	use crate::math::equation::{LinEq, SysLinEq};
+
+	use std::collections::HashMap;
+	use std::vec;
+
+	#[test]
+	fn solve_sys() {
+		let equation = SysLinEq::from_iter([
+			LinEq {
+				lhs: vec![Id(2, "x"), Id(1, "y"), Id(-1, "z")],
+				rhs: vec![Sc(8)],
+			},
+			LinEq {
+				lhs: vec![Id(-3, "x"), Id(-1, "y"), Id(2, "z")],
+				rhs: vec![Sc(-11)],
+			},
+			LinEq {
+				lhs: vec![Id(-2, "x"), Id(1, "y"), Id(2, "z")],
+				rhs: vec![Sc(-3)],
+			},
+		]);
+
+		#[rustfmt::skip]
+		let expected = HashMap::from([
+			("x", Ratio(2, 1)),
+			("y", Ratio(3, 1)),
+			("z", Ratio(-1, 1)),
+		]);
+
+		let actual = equation.solve().unwrap().into_inner();
+
+		assert_eq!(actual, expected);
+	}
+}

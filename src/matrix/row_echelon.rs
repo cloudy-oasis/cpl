@@ -252,22 +252,14 @@ mod test {
 	}
 
 	#[test]
+	#[rustfmt::skip]
 	fn gauss_reduce() {
 		let matrix = Matrix::from_components(
 			[3, 4],
 			&[
-				Ratio(2, 1),
-				Ratio(1, 1),
-				Ratio(-1, 1),
-				Ratio(8, 1),
-				Ratio(-3, 1),
-				Ratio(-1, 1),
-				Ratio(2, 1),
-				Ratio(-11, 1),
-				Ratio(-2, 1),
-				Ratio(1, 1),
-				Ratio(2, 1),
-				Ratio(-3, 1),
+				Ratio( 2, 1), Ratio( 1, 1), Ratio(-1, 1), Ratio(  8, 1),
+				Ratio(-3, 1), Ratio(-1, 1), Ratio( 2, 1), Ratio(-11, 1),
+				Ratio(-2, 1), Ratio( 1, 1), Ratio( 2, 1), Ratio( -3, 1),
 			],
 		)
 		.unwrap();
@@ -275,18 +267,9 @@ mod test {
 		let expected = Matrix::from_components(
 			[3, 4],
 			&[
-				Ratio(1, 1),
-				Ratio(0, 1),
-				Ratio(0, 1),
-				Ratio(2, 1),
-				Ratio(0, 1),
-				Ratio(1, 1),
-				Ratio(0, 1),
-				Ratio(3, 1),
-				Ratio(0, 1),
-				Ratio(0, 1),
-				Ratio(1, 1),
-				Ratio(-1, 1),
+				Ratio(1, 1), Ratio(0, 1), Ratio(0, 1), Ratio( 2, 1),
+				Ratio(0, 1), Ratio(1, 1), Ratio(0, 1), Ratio( 3, 1),
+				Ratio(0, 1), Ratio(0, 1), Ratio(1, 1), Ratio(-1, 1),
 			],
 		)
 		.unwrap();
