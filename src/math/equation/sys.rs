@@ -9,11 +9,13 @@ use crate::math::{Identifier, Ratio, Scalar};
 use crate::matrix::{Matrix, RowEchelon};
 
 use core::iter;
+use core::mem::take;
 
 use alloc::vec::Vec;
 
 use std::collections::HashMap;
 
+use itertools::Either::{Left, Right};
 use itertools::Itertools as _;
 
 ////////////////////////////////////////
@@ -136,26 +138,10 @@ where
 		Ok((matrix, ids))
 	}
 
-	/// Convert an equation to a row.
-	#[expect(
-		clippy::iter_over_hash_type,
-		reason = "we account for the unknown order"
-	)]
-	fn eq_to_row(eq: &SimpleLinEq<Id, Sc>, ids: &HashMap<Id, usize>) -> Vec<Ratio<Sc>> {
-		let mut buf: Vec<Ratio<Sc>> = iter::repeat_n(Ratio::ADD_IDENTITY, ids.len() + 1).collect();
-		for (id, &sc) in &eq.lhs {
-			if let Some(&i) = ids.get(id) {
-				*buf.get_mut(i)
-					.expect("equation variable index out of range for matrix") = Ratio::from(sc);
-			}
-		}
-		*buf.last_mut()
-			.expect("matrix row should have a column for rhs") = eq.rhs;
-		buf
-	}
-
-	/// Try to solve this system.
-	pub fn solve(self) -> Result<SysLinSolution<Id, Sc>, SolutionErr<Id, Sc>> {
+	/// Try to solve this system using Gaussian reduction.
+	///
+	/// Consider simplifying the system first.
+	pub fn solve_gauss_reduce(self) -> Result<SysLinSolution<Id, Sc>, SolutionErr<Id, Sc>> {
 		let (matrix, ids) = self.to_matrix()?;
 		#[expect(clippy::unwrap_in_result, reason = "this is a logic error")]
 		let echelon = RowEchelon::build_gauss_reduce(matrix)
@@ -172,6 +158,70 @@ where
 			})
 			.collect();
 		Ok(SysLinSolution(solution_map))
+	}
+
+	/// Try to solve easy parts of this system (useful before e.g. Gaussian reduction).
+	///
+	/// This is done in two steps:
+	///
+	/// 1. Solve 1-variable equations;
+	/// 2. Substitute the solved variables in other equations.
+	///
+	/// This process is repeated until no more progress is made.
+	pub fn simplify(&mut self) -> HashMap<Id, Ratio<Sc>> {
+		let mut solved_acc = HashMap::new();
+		loop {
+			let solved = self.solve_1var_eq();
+			if solved.is_empty() {
+				break
+			}
+			solved_acc.extend(solved);
+			if self.substitute_ids(&solved_acc).is_none() {
+				break
+			};
+		}
+		solved_acc
+	}
+
+	/// Solve 1-variable equations of this system.
+	fn solve_1var_eq(&mut self) -> HashMap<Id, Ratio<Sc>> {
+		#[expect(clippy::type_complexity, reason = "nuh uh")]
+		let (solved, rem): (HashMap<Id, Ratio<Sc>>, Vec<SimpleLinEq<Id, Sc>>) = take(&mut self.sys)
+			.iter()
+			.partition_map(|eq| match eq.clone().solve() {
+				Ok(solution) => Left(solution),
+				Err(_) => Right((*eq).clone()),
+			});
+
+		self.sys = rem;
+		solved
+	}
+
+	/// Substitute known IDs by their values.
+	fn substitute_ids(&mut self, ids: &HashMap<Id, Ratio<Sc>>) -> Option<()> {
+		self.sys
+			.iter_mut()
+			.map(|eq| eq.substitute_ids(ids))
+			.any(|res| res.is_some())
+			.then_some(())
+	}
+
+	/// Convert an equation to a row.
+	#[expect(
+		clippy::iter_over_hash_type,
+		reason = "we account for the unknown order"
+	)]
+	fn eq_to_row(eq: &SimpleLinEq<Id, Sc>, ids: &HashMap<Id, usize>) -> Vec<Ratio<Sc>> {
+		let mut buf: Vec<Ratio<Sc>> = iter::repeat_n(Ratio::ADD_IDENTITY, ids.len() + 1).collect();
+		for (id, &sc) in &eq.lhs {
+			if let Some(&i) = ids.get(id) {
+				*buf.get_mut(i)
+					.expect("equation variable index out of range for matrix") = Ratio::from(sc);
+			}
+		}
+		*buf.last_mut()
+			.expect("matrix row should have a column for rhs") = eq.rhs;
+		buf
 	}
 }
 
@@ -254,7 +304,7 @@ mod test {
 			("z", Ratio(-1, 1)),
 		]);
 
-		let actual = equation.solve().unwrap().into_inner();
+		let actual = equation.solve_gauss_reduce().unwrap().into_inner();
 
 		assert_eq!(actual, expected);
 	}
