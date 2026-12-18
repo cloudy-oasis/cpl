@@ -191,6 +191,7 @@ impl<T> Matrix<T, 2> {
 		// additionally, the buffer is dropped without being read, so this
 		// is fine to use on T: !Copy.
 		unsafe {
+			// TODO: replace by std::mem::swap
 			let mut buf = Vec::with_capacity(row_len);
 			let buf_ptr: *mut T = buf.as_mut_ptr();
 			copy_nonoverlapping(x_ptr, buf_ptr, row_len);
@@ -208,15 +209,21 @@ impl<T> Matrix<T, 2> {
 	where
 		F: FnMut(&[T], &[T]) -> Ordering,
 	{
-		let mut rows: Vec<(usize, &[T])> = self.rows().enumerate().collect();
-		rows.sort_by(|(_, l), (_, r)| ord(l, r));
-		let rows: Vec<usize> = rows.into_iter().map(|(i, _)| i).collect();
+		let mut rows: Vec<usize> = (0..self.len[0]).collect();
+		rows.sort_by(|l, r| {
+			ord(
+				self.nth_row(*l).expect("row index is within range"),
+				self.nth_row(*r).expect("row index is within range"),
+			)
+		});
 		// copy sort from rows to self
 		let mut row = 0;
 		while row < self.len[0] {
-			if rows[row] != row {
-				self.swap_rows(row, rows[row])
+			let dest = rows[row];
+			if dest != row {
+				self.swap_rows(row, dest)
 					.expect("swapping rows failed despite checking conditions");
+				rows.swap(row, dest);
 			} else {
 				row += 1;
 			}

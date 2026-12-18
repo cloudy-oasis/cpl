@@ -175,7 +175,7 @@ where
 			unreachable!("we skipped zero-coef IDs");
 		}
 
-		Ok((id, self.rhs / sc))
+		Ok((id, (self.rhs / sc).simplify()))
 	}
 
 	/// Substitute IDs by their values.
@@ -202,7 +202,7 @@ where
 		let any_solved = remaining_ids.len() != self.lhs.len();
 
 		self.lhs = remaining_ids;
-		self.rhs -= solved_ratio;
+		self.rhs = (self.rhs - solved_ratio).simplify();
 
 		any_solved.then_some(())
 	}

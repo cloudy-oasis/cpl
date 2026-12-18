@@ -126,7 +126,7 @@ where
 		}
 
 		let matrix = Matrix::from_components(
-			[ids.len(), ids.len() + 1],
+			[self.sys.len(), ids.len() + 1],
 			&self
 				.sys
 				.iter()
@@ -172,13 +172,12 @@ where
 		let mut solved_acc = HashMap::new();
 		loop {
 			let solved = self.solve_1var_eqs();
-			if solved.is_empty() {
+			let solve_progress = !solved.is_empty();
+			solved_acc.extend(solved);
+			let substitute_progress = self.substitute_ids(&solved_acc).is_some();
+			if !solve_progress && !substitute_progress {
 				break;
 			}
-			solved_acc.extend(solved);
-			if self.substitute_ids(&solved_acc).is_none() {
-				break;
-			};
 		}
 		solved_acc
 	}
@@ -199,7 +198,8 @@ where
 
 	/// Substitute known IDs by their values.
 	fn substitute_ids(&mut self, ids: &HashMap<Id, Ratio<Sc>>) -> Option<()> {
-		(self.sys
+		(self
+			.sys
 			.iter_mut()
 			.map(|eq| eq.substitute_ids(ids))
 			.filter(|res| res.is_some())
@@ -311,10 +311,13 @@ mod test {
 		let solved = sys.solve_1var_eqs();
 
 		assert_eq!(solved, HashMap::from([("x", 100.into())]));
-		assert_eq!(sys.sys, vec![SimpleLinEq {
-			lhs: HashMap::from([("x", 5), ("y", 3)]),
-			rhs: 200.into(),
-		}]);
+		assert_eq!(
+			sys.sys,
+			vec![SimpleLinEq {
+				lhs: HashMap::from([("x", 5), ("y", 3)]),
+				rhs: 200.into(),
+			}]
+		);
 	}
 
 	#[test]
@@ -352,7 +355,7 @@ mod test {
 			SimpleLinEq {
 				lhs: HashMap::from([("x", -2)]),
 				rhs: (-4).into(),
-			}
+			},
 		]);
 
 		sys.substitute_ids(&known_ids).unwrap();
@@ -382,10 +385,10 @@ mod test {
 
 		let solved = sys.simplify();
 
-		assert_eq!(solved, HashMap::from([
-			("x", 100.into()),
-			("y", (-100).into()),
-		]));
+		assert_eq!(
+			solved,
+			HashMap::from([("x", 100.into()), ("y", (-100).into()),])
+		);
 		assert_eq!(sys.sys, vec![]);
 	}
 
