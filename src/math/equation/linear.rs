@@ -218,9 +218,62 @@ mod test {
 	extern crate std;
 
 	use crate::math::Ratio;
-	use crate::math::equation::SimpleLinEq;
+	use crate::math::equation::{SimpleLinEq, SolutionErr};
 
 	use std::collections::HashMap;
+
+	#[test]
+	fn solve() {
+		let eqs = &[
+			// basic eq
+			(
+				SimpleLinEq {
+					lhs: HashMap::from([("x", 1)]),
+					rhs: 100.into(),
+				},
+				Ok(("x", 100.into())),
+			),
+			// ratio
+			(
+				SimpleLinEq {
+					lhs: HashMap::from([("x", -2)]),
+					rhs: 100.into(),
+				},
+				Ok(("x", (-50).into())),
+			),
+			// detect zero-variables
+			(
+				SimpleLinEq {
+					lhs: HashMap::from([("x", 1), ("y", 0)]),
+					rhs: 100.into(),
+				},
+				Ok(("x", 100.into())),
+			),
+			// detect multiple variables + zero variables
+			(
+				SimpleLinEq {
+					lhs: HashMap::from([("x", -2), ("y", 1), ("z", 0)]),
+					rhs: 100.into(),
+				},
+				Err(SolutionErr::TooManyVariables {
+					expected: 1,
+					actual:   2,
+				}),
+			),
+			// detect no variables
+			(
+				SimpleLinEq {
+					lhs: HashMap::from([("x", 0)]),
+					rhs: 100.into(),
+				},
+				Err(SolutionErr::NoVariables),
+			),
+		];
+
+		for (eq, sol) in eqs {
+			assert_eq!(eq.clone().solve(), *sol);
+		}
+	}
 
 	#[test]
 	fn substitute_ids() {

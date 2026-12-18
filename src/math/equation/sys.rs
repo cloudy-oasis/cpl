@@ -171,20 +171,20 @@ where
 	pub fn simplify(&mut self) -> HashMap<Id, Ratio<Sc>> {
 		let mut solved_acc = HashMap::new();
 		loop {
-			let solved = self.solve_1var_eq();
+			let solved = self.solve_1var_eqs();
 			if solved.is_empty() {
-				break
+				break;
 			}
 			solved_acc.extend(solved);
 			if self.substitute_ids(&solved_acc).is_none() {
-				break
+				break;
 			};
 		}
 		solved_acc
 	}
 
 	/// Solve 1-variable equations of this system.
-	fn solve_1var_eq(&mut self) -> HashMap<Id, Ratio<Sc>> {
+	fn solve_1var_eqs(&mut self) -> HashMap<Id, Ratio<Sc>> {
 		#[expect(clippy::type_complexity, reason = "nuh uh")]
 		let (solved, rem): (HashMap<Id, Ratio<Sc>>, Vec<SimpleLinEq<Id, Sc>>) = take(&mut self.sys)
 			.iter()
@@ -199,10 +199,11 @@ where
 
 	/// Substitute known IDs by their values.
 	fn substitute_ids(&mut self, ids: &HashMap<Id, Ratio<Sc>>) -> Option<()> {
-		self.sys
+		(self.sys
 			.iter_mut()
 			.map(|eq| eq.substitute_ids(ids))
-			.any(|res| res.is_some())
+			.filter(|res| res.is_some())
+			.count() > 0)
 			.then_some(())
 	}
 
@@ -265,6 +266,21 @@ where
 	}
 }
 
+impl<Id, Sc> FromIterator<SimpleLinEq<Id, Sc>> for SysLinEq<Id, Sc>
+where
+	Id: Identifier,
+	Sc: Scalar,
+{
+	fn from_iter<I>(iter: I) -> Self
+	where
+		I: IntoIterator<Item = SimpleLinEq<Id, Sc>>,
+	{
+		Self {
+			sys: iter.into_iter().collect(),
+		}
+	}
+}
+
 ////////////////////////////////////////
 // tests
 ////////////////////////////////////////
@@ -274,26 +290,119 @@ mod test {
 	extern crate std;
 
 	use crate::math::Ratio;
-	use crate::math::equation::EqMember::{Id, Scalar as Sc};
-	use crate::math::equation::{LinEq, SysLinEq};
+	use crate::math::equation::{SimpleLinEq, SysLinEq};
 
 	use std::collections::HashMap;
 	use std::vec;
 
 	#[test]
-	fn solve_sys() {
-		let equation = SysLinEq::from_iter([
-			LinEq {
-				lhs: vec![Id(2, "x"), Id(1, "y"), Id(-1, "z")],
-				rhs: vec![Sc(8)],
+	fn solve_step_1var_eqs() {
+		let mut sys = SysLinEq::from_iter([
+			SimpleLinEq {
+				lhs: HashMap::from([("x", 1)]),
+				rhs: 100.into(),
 			},
-			LinEq {
-				lhs: vec![Id(-3, "x"), Id(-1, "y"), Id(2, "z")],
-				rhs: vec![Sc(-11)],
+			SimpleLinEq {
+				lhs: HashMap::from([("x", 5), ("y", 3)]),
+				rhs: 200.into(),
 			},
-			LinEq {
-				lhs: vec![Id(-2, "x"), Id(1, "y"), Id(2, "z")],
-				rhs: vec![Sc(-3)],
+		]);
+
+		let solved = sys.solve_1var_eqs();
+
+		assert_eq!(solved, HashMap::from([("x", 100.into())]));
+		assert_eq!(sys.sys, vec![SimpleLinEq {
+			lhs: HashMap::from([("x", 5), ("y", 3)]),
+			rhs: 200.into(),
+		}]);
+	}
+
+	#[test]
+	fn solve_step_substitute_ids() {
+		let mut sys = SysLinEq::from_iter([
+			SimpleLinEq {
+				lhs: HashMap::from([("x", 2), ("y", 1), ("z", -1)]),
+				rhs: 8.into(),
+			},
+			SimpleLinEq {
+				lhs: HashMap::from([("x", -3), ("y", -1), ("z", 2)]),
+				rhs: (-11).into(),
+			},
+			SimpleLinEq {
+				lhs: HashMap::from([("x", -2), ("y", 1), ("z", 2)]),
+				rhs: (-3).into(),
+			},
+		]);
+
+		#[rustfmt::skip]
+		let known_ids = HashMap::from([
+			("y", Ratio(3, 1)),
+			("z", Ratio(-1, 1)),
+		]);
+
+		let expected = SysLinEq::from_iter([
+			SimpleLinEq {
+				lhs: HashMap::from([("x", 2)]),
+				rhs: 4.into(),
+			},
+			SimpleLinEq {
+				lhs: HashMap::from([("x", -3)]),
+				rhs: (-6).into(),
+			},
+			SimpleLinEq {
+				lhs: HashMap::from([("x", -2)]),
+				rhs: (-4).into(),
+			}
+		]);
+
+		sys.substitute_ids(&known_ids).unwrap();
+
+		let mut sys = sys.sys;
+		let mut expected = expected.sys;
+
+		// we don't care about order, but we do want the vecs to compare equal
+		sys.sort_by_key(|eq| eq.rhs);
+		expected.sort_by_key(|eq| eq.rhs);
+
+		assert_eq!(sys, expected);
+	}
+
+	#[test]
+	fn solve_simplify() {
+		let mut sys = SysLinEq::from_iter([
+			SimpleLinEq {
+				lhs: HashMap::from([("x", 1)]),
+				rhs: 100.into(),
+			},
+			SimpleLinEq {
+				lhs: HashMap::from([("x", 5), ("y", 3)]),
+				rhs: 200.into(),
+			},
+		]);
+
+		let solved = sys.simplify();
+
+		assert_eq!(solved, HashMap::from([
+			("x", 100.into()),
+			("y", (-100).into()),
+		]));
+		assert_eq!(sys.sys, vec![]);
+	}
+
+	#[test]
+	fn solve_gauss_reduce() {
+		let sys = SysLinEq::from_iter([
+			SimpleLinEq {
+				lhs: HashMap::from([("x", 2), ("y", 1), ("z", -1)]),
+				rhs: 8.into(),
+			},
+			SimpleLinEq {
+				lhs: HashMap::from([("x", -3), ("y", -1), ("z", 2)]),
+				rhs: (-11).into(),
+			},
+			SimpleLinEq {
+				lhs: HashMap::from([("x", -2), ("y", 1), ("z", 2)]),
+				rhs: (-3).into(),
 			},
 		]);
 
@@ -304,7 +413,7 @@ mod test {
 			("z", Ratio(-1, 1)),
 		]);
 
-		let actual = equation.solve_gauss_reduce().unwrap().into_inner();
+		let actual = sys.solve_gauss_reduce().unwrap().into_inner();
 
 		assert_eq!(actual, expected);
 	}
