@@ -13,7 +13,7 @@ use core::mem::take;
 
 use alloc::vec::Vec;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use itertools::Either::{Left, Right};
 use itertools::Itertools as _;
@@ -54,6 +54,16 @@ where
 	/// Build an empty system.
 	pub fn new() -> Self {
 		Self { sys: Vec::new() }
+	}
+
+	/// Get the number of equations in this system.
+	pub fn len(&self) -> usize {
+		self.sys.len()
+	}
+
+	/// Check whether this system has any equations.
+	pub fn is_empty(&self) -> bool {
+		self.sys.is_empty()
 	}
 
 	/// Returns this system's corresponding matrix.
@@ -118,13 +128,6 @@ where
 			.map(|(i, id)| (id, i))
 			.collect();
 
-		if ids.len() > self.sys.len() {
-			return Err(SolutionErr::TooManyVariables {
-				expected: self.sys.len(),
-				actual:   ids.len(),
-			});
-		}
-
 		let matrix = Matrix::from_components(
 			[self.sys.len(), ids.len() + 1],
 			&self
@@ -143,6 +146,14 @@ where
 	/// Consider simplifying the system first.
 	pub fn solve_gauss_reduce(self) -> Result<SysLinSolution<Id, Sc>, SolutionErr<Id, Sc>> {
 		let (matrix, ids) = self.to_matrix()?;
+
+		if ids.len() > self.sys.len() {
+			return Err(SolutionErr::TooManyVariables {
+				expected: self.sys.len(),
+				actual:   ids.len(),
+			});
+		}
+
 		#[expect(clippy::unwrap_in_result, reason = "this is a logic error")]
 		let echelon = RowEchelon::build_gauss_reduce(matrix)
 			.expect("equation matrix should have correct size");
@@ -180,6 +191,18 @@ where
 			}
 		}
 		solved_acc
+	}
+
+	/// Keep only equations containing IDs in this list.
+	pub fn keep_only(&mut self, ids: &HashSet<Id>) {
+		self.sys = take(&mut self.sys)
+			.into_iter()
+			.filter(|eq| {
+				HashSet::from_iter(eq.lhs.iter().filter_map(|(k, v)| (*v != Sc::ADD_IDENTITY).then_some(*k)))
+					.intersection(ids)
+					.count() > 0
+			})
+			.collect();
 	}
 
 	/// Solve 1-variable equations of this system.
@@ -251,6 +274,32 @@ where
 	}
 }
 
+impl<Id, Sc> Extend<LinEq<Id, Sc>> for SysLinEq<Id, Sc>
+where
+	Id: Identifier,
+	Sc: Scalar,
+{
+	fn extend<I>(&mut self, iter: I)
+	where
+		I: IntoIterator<Item = LinEq<Id, Sc>>,
+	{
+		self.sys.extend(iter.into_iter().map(LinEq::simplify))
+	}
+}
+
+impl<Id, Sc> Extend<SimpleLinEq<Id, Sc>> for SysLinEq<Id, Sc>
+where
+	Id: Identifier,
+	Sc: Scalar,
+{
+	fn extend<I>(&mut self, iter: I)
+	where
+		I: IntoIterator<Item = SimpleLinEq<Id, Sc>>,
+	{
+		self.sys.extend(iter);
+	}
+}
+
 impl<Id, Sc> FromIterator<LinEq<Id, Sc>> for SysLinEq<Id, Sc>
 where
 	Id: Identifier,
@@ -260,9 +309,9 @@ where
 	where
 		I: IntoIterator<Item = LinEq<Id, Sc>>,
 	{
-		Self {
-			sys: iter.into_iter().map(|eq| eq.simplify()).collect(),
-		}
+		let mut sys = Self::new();
+		sys.extend(iter);
+		sys
 	}
 }
 
@@ -275,9 +324,9 @@ where
 	where
 		I: IntoIterator<Item = SimpleLinEq<Id, Sc>>,
 	{
-		Self {
-			sys: iter.into_iter().collect(),
-		}
+		let mut sys = Self::new();
+		sys.extend(iter);
+		sys
 	}
 }
 
