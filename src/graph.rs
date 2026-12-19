@@ -15,7 +15,7 @@ use crate::math::Identifier;
 pub trait Node: Identifier {}
 
 /// A graph edge.
-pub trait Edge {}
+pub trait Edge: Clone + Copy {}
 
 /// A graph.
 pub trait Graph {
@@ -32,4 +32,4 @@ pub trait Graph {
 
 impl<T> Node for T where T: Identifier {}
 
-impl<T> Edge for T {}
+impl<T> Edge for T where T: Clone + Copy {}
