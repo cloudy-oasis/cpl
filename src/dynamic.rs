@@ -41,9 +41,12 @@ where
 /// Items will then be inserted when requested. Because of this, it is not
 /// possible to obtain references to the contained items directly, meaning
 /// that this type does not implement [`Index`](std::ops::Index) and that
-/// inner items are immutable.
+/// inner items are immutable. Because of this, this type is technically
+/// [not a container].
 ///
 /// For example, to build a fibonacci cache:
+///
+/// [not a container]: https://cppreference.com/cpp/container/vector_bool#Notes
 ///
 /// ```
 /// use cpl::dynamic::HashCache;
