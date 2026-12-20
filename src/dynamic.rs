@@ -44,9 +44,12 @@ where
 /// inner items are immutable. Because of this, this type is technically
 /// [not a container].
 ///
-/// For example, to build a fibonacci cache:
-///
 /// [not a container]: https://cppreference.com/cpp/container/vector_bool#Notes
+///
+/// Examples
+/// ========
+///
+/// For example, to build a fibonacci cache:
 ///
 /// ```
 /// use cpl::dynamic::HashCache;
@@ -55,6 +58,7 @@ where
 ///     match n {
 ///         0 => 0,
 ///         1 => 1,
+///         // thanks to our cache, we won't accidentally recurse twice
 ///         _ => cache.get(n - 1) + cache.get(n - 2),
 ///     }
 /// }
@@ -106,6 +110,7 @@ where
 	build: CacheBuilder<K, V>,
 }
 
+#[expect(clippy::doc_paragraphs_missing_punctuation, reason = "emoji")]
 /// Build an item `V` in a [`HashCache<K, V>`].
 ///
 /// This should be a recursive function. However, it should not call itself
@@ -117,7 +122,16 @@ where
 /// You generally shouldn't need to use this alias directly while using a
 /// cache, but it can be useful as a generic bound.
 ///
-/// For a usage example, see [`HashCache`]'s documentation.
+/// Base cases
+/// ==========
+///
+/// Again, remember to add your base cases :p
+///
+/// Examples
+/// ========
+///
+/// Since this alias is generally not used directly, see [`HashCache`]'s
+/// documentation for examples.
 pub type CacheBuilder<K, V> = fn(K, &HashCache<K, V>) -> V;
 
 ////////////////////////////////////////
