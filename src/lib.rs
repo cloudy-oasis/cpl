@@ -2,6 +2,7 @@
 #![no_std]
 #![feature(pattern)]
 
+pub mod dynamic;
 pub mod geometry;
 pub mod graph;
 pub mod math;
