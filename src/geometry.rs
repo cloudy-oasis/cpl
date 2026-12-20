@@ -9,7 +9,7 @@ use crate::math::Scalar;
 use core::cmp::{Ordering, Ordering::*, PartialOrd};
 use core::error::Error;
 use core::fmt;
-use core::ops::{Add, AddAssign, Deref, Div, DivAssign, Index, Mul, MulAssign, Sub, SubAssign};
+use core::ops::{Add, AddAssign, Deref, Div, DivAssign, Index, Mul, MulAssign, Neg, Sub, SubAssign};
 use core::str::FromStr;
 
 use itertools::Itertools as _;
@@ -336,6 +336,17 @@ where
 	}
 }
 
+impl<T, const N: usize> Neg for V<T, N>
+where
+	T: Scalar,
+{
+	type Output = Self;
+	fn neg(self) -> Self {
+		Self(self.0.map(|x| -x))
+	}
+}
+
+
 impl<T, const N: usize> PartialOrd for V<T, N>
 where
 	T: Scalar + PartialOrd,
@@ -435,6 +446,13 @@ impl<const N: usize> DivAssign<PosT> for Pos<N> {
 	}
 }
 
+impl<const N: usize> Neg for Pos<N> {
+	type Output = Self;
+	fn neg(self) -> Self {
+		Self(-self.0)
+	}
+}
+
 impl<const N: usize> Mul<DiffT> for Diff<N> {
 	type Output = Self;
 	fn mul(self, rhs: DiffT) -> Self {
@@ -460,6 +478,14 @@ impl<const N: usize> DivAssign<DiffT> for Diff<N> {
 		self.0 /= rhs;
 	}
 }
+
+impl<const N: usize> Neg for Diff<N> {
+	type Output = Self;
+	fn neg(self) -> Self {
+		Self(-self.0)
+	}
+}
+
 
 ////////////////////////////////////////
 // impl From for *
